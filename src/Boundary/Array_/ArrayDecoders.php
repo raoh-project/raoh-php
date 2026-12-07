@@ -10,6 +10,7 @@ use Raoh\Combinator\Combiner;
 use Raoh\Decoder;
 use Raoh\Decoders;
 use Raoh\FieldDecoder;
+use Raoh\Input\InputModel;
 use Raoh\Internal\Input;
 use Raoh\Path;
 use Raoh\Present;
@@ -114,7 +115,7 @@ final class ArrayDecoders
     {
         return CallableDecoder::of(static function (mixed $in, ?Path $path = null) use ($dec): Result {
             $p = $path ?? Path::root();
-            if (Input::members($in) === null) {
+            if (InputModel::members($in) === null) {
                 return Input::mismatch($in, $p, 'object');
             }
             return $dec->decode($in, $p);

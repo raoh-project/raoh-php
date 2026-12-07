@@ -20,6 +20,7 @@ use Raoh\Combinator\Combiner;
 use Raoh\Field\Field;
 use Raoh\Field\OptionalField;
 use Raoh\Field\OptionalNullableField;
+use Raoh\Input\InputModel;
 use Raoh\Internal\Input;
 use Raoh\Internal\Text;
 use Raoh\Internal\Number\Floats;
@@ -29,7 +30,7 @@ use Raoh\Value\Float32;
 /**
  * The decoders of the Raoh Specification, over its input model: what a JSON text denotes, read
  * by {@see Input\Json::parse()}, or the PHP values an application already has (see
- * {@see Internal\Input}).
+ * {@see Input\InputModel}).
  *
  * A null input and an absent one (a member that is not there) both give `required` to the
  * decoders of values; any other kind than the one a decoder reads gives `type_mismatch`.
@@ -45,7 +46,7 @@ final class Decoders
     public static function string_(): StringDecoder
     {
         return new StringDecoder(static function (mixed $in, Path $p): Result {
-            $text = Input::text($in);
+            $text = InputModel::text($in);
             return $text === null ? Input::mismatch($in, $p, 'string') : Result::ok($text);
         });
     }
@@ -78,7 +79,7 @@ final class Decoders
     public static function decimal(): DecimalDecoder
     {
         return new DecimalDecoder(static function (mixed $in, Path $p): Result {
-            $lexeme = Input::isNothing($in) ? null : Input::lexeme($in);
+            $lexeme = Input::isNothing($in) ? null : InputModel::lexeme($in);
             if ($lexeme === null) {
                 return Input::mismatch($in, $p, 'number');
             }
@@ -107,7 +108,7 @@ final class Decoders
     public static function list_(Decoder $element): ListDecoder
     {
         return new ListDecoder(static function (mixed $in, Path $p) use ($element): Result {
-            $elements = Input::isNothing($in) ? null : Input::elements($in);
+            $elements = Input::isNothing($in) ? null : InputModel::elements($in);
             if ($elements === null) {
                 return Input::mismatch($in, $p, 'array');
             }
@@ -129,7 +130,7 @@ final class Decoders
     public static function dict(Decoder $value): DictDecoder
     {
         return new DictDecoder(static function (mixed $in, Path $p) use ($value): Result {
-            $members = Input::isNothing($in) ? null : Input::members($in);
+            $members = Input::isNothing($in) ? null : InputModel::members($in);
             if ($members === null) {
                 return Input::mismatch($in, $p, 'object');
             }
@@ -229,7 +230,7 @@ final class Decoders
         return CallableDecoder::of(static function (mixed $in, ?Path $path = null) use ($inner, $knownSet): Result {
             $p = $path ?? Path::root();
             $result = $inner->decode($in, $p);
-            $members = Input::isNothing($in) ? null : Input::members($in);
+            $members = Input::isNothing($in) ? null : InputModel::members($in);
             if ($members === null) {
                 return $result;
             }
@@ -374,7 +375,12 @@ final class Decoders
                 throw new \InvalidArgumentException("{$symbols} is not an enum");
             }
             foreach ($symbols::cases() as $case) {
-                $name = $case instanceof \BackedEnum && is_string($case->value) ? $case->value : $case->name;
+                // The symbols are the enum's names, which an issue lists: they are refused here,
+                // as listed ones are, where they are not text, and not where an input misses them.
+                $name = Arguments::text(
+                    $case instanceof \BackedEnum && is_string($case->value) ? $case->value : $case->name,
+                    'a symbol of the enum',
+                );
                 $byName[Text::asciiLower($name)] = $case;
             }
             $count = count($symbols::cases());
@@ -503,7 +509,7 @@ final class Decoders
     private static function integer(int $min, int $max, string $expected): \Closure
     {
         return static function (mixed $in, Path $p) use ($min, $max, $expected): Result {
-            $lexeme = Input::isNothing($in) ? null : Input::lexeme($in);
+            $lexeme = Input::isNothing($in) ? null : InputModel::lexeme($in);
             if ($lexeme === null) {
                 return Input::mismatch($in, $p, $expected);
             }
@@ -523,7 +529,7 @@ final class Decoders
     private static function floating(int $width, string $expected): \Closure
     {
         return static function (mixed $in, Path $p) use ($width, $expected): Result {
-            $lexeme = Input::isNothing($in) ? null : Input::lexeme($in);
+            $lexeme = Input::isNothing($in) ? null : InputModel::lexeme($in);
             if ($lexeme === null) {
                 return Input::mismatch($in, $p, $expected);
             }
