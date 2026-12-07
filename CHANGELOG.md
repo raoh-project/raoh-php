@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `Raoh\Input\InputModel` and `Raoh\Input\Kind`: how a PHP value is read as a value of the input model, which every decoder asks, for code that hands PHP values on to another reader of the input model and has to read them as the decoders do. `kind()` gives the kind of a value, read from `text()`, `lexeme()`, `elements()` and `members()` and from nothing else; `[]` is `Kind::ArrayOrObject`, and a value the model has no place for is `Kind::Outside`, which `actual()` names as a decoder's `type_mismatch` does
 
+### Changed
+
+- An object of a class that extends `stdClass` is no longer read as an object: reading its properties would run the property hooks such a class can declare, which are the application's code. Every decoder refuses it with `type_mismatch` naming its class, as it does an object of any other class; an object read as one is a `stdClass` itself, as `json_decode` and `(object)` make, or a `JsonObject`
+
 ### Fixed
 
 - A `stdClass` with a property name that is not UTF-8 is named `stdClass with a non-UTF-8 property name` in the `actual` of `type_mismatch`, and no longer `object`, which said a decoder of objects had refused an object

@@ -25,12 +25,17 @@ use Raoh\Notation199x\ScalarValues;
  * exactly when the reader of that kind gives it: a value whose text, members or lexeme cannot be
  * read is {@see Kind::Outside}, whatever PHP type it has.
  *
- * Every function here is total: it answers for any PHP value and never throws. A value the input
- * model has no place for is of no kind a decoder reads, so every decoder gives `type_mismatch`
- * for it, whose `actual` names what was found in PHP's words, as the specification lets an
- * implementation that reads host values say: an object of another class (`DateTimeImmutable`, an
- * uploaded file a framework left in a request array), a resource, a float that is NaN or
- * infinite, a string that is not UTF-8, and an array or a stdClass with a name that is not UTF-8.
+ * What is read is data and nothing an application computes: an array, a `stdClass` and not a
+ * class extending it, whose property hooks would run, and the final classes of this library. A
+ * kind says how a value is held, not that a decoder takes it: a number is the lexeme of a JSON
+ * number, which `decimal()` still refuses when its scale is past what the input model holds, and
+ * whether a field that is not there, or a value of another kind, is refused is the decoder's to
+ * say. A decoder that refuses a value as not of its kind names it in `type_mismatch` as
+ * {@see actual()} does: in PHP's words for a value the input model has no place for, as the
+ * specification lets an implementation that reads host values say.
+ *
+ * Every function here is total: it answers for any PHP value, runs no code of the application's,
+ * and never throws.
  */
 final class InputModel
 {
@@ -74,7 +79,7 @@ final class InputModel
                 is_string($in) => 'non-UTF-8 string',
                 is_float($in) => is_nan($in) ? 'NAN' : 'INF',
                 is_array($in) => 'array with a non-UTF-8 key',
-                $in instanceof \stdClass => 'stdClass with a non-UTF-8 property name',
+                self::isStdClass($in) => 'stdClass with a non-UTF-8 property name',
                 default => get_debug_type($in),
             },
         };
@@ -89,7 +94,8 @@ final class InputModel
     }
 
     /**
-     * The lexeme of a number, or null when the value is not one.
+     * The lexeme of a number, or null when the value is not one. It is the text of a JSON number,
+     * as written for a {@see JsonNumber}, which says nothing of whether a decoder can hold it.
      *
      * A PHP float is written as the canonical decimal of the float64 it is, by the specification's
      * own algorithm, with a fraction or an exponent so that it is never read as an integer. Nothing
@@ -128,12 +134,23 @@ final class InputModel
         if ($in instanceof JsonObject) {
             return iterator_to_array($in->members());
         }
-        if ($in instanceof \stdClass) {
+        if (self::isStdClass($in)) {
             $in = get_object_vars($in);
         } elseif (!is_array($in) || ($in !== [] && array_is_list($in))) {
             return null;
         }
         return self::hasTextKeys($in) ? $in : null;
+    }
+
+    /**
+     * Whether the value is a `stdClass` and of no class that extends it: such a class can give a
+     * property a hook, which reading its properties would run.
+     *
+     * @phpstan-assert-if-true \stdClass $in
+     */
+    private static function isStdClass(mixed $in): bool
+    {
+        return is_object($in) && $in::class === \stdClass::class;
     }
 
     private static function isText(string $s): bool
