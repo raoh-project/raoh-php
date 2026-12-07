@@ -63,7 +63,9 @@ final class InputModel
 
     /**
      * The kind of the value as the `actual` of a type mismatch names it: one of the specification's
-     * words for a value of the input model, and what a value outside it is in PHP's words.
+     * words for a value of the input model, and what a value outside it is in PHP's words. It is
+     * always text, whatever the value: what describes an input an issue cannot hold is read as
+     * warily as the input.
      */
     public static function actual(mixed $in): string
     {
@@ -80,9 +82,19 @@ final class InputModel
                 is_float($in) => is_nan($in) ? 'NAN' : 'INF',
                 is_array($in) => 'array with a non-UTF-8 key',
                 self::isStdClass($in) => 'stdClass with a non-UTF-8 property name',
-                default => get_debug_type($in),
+                default => self::typeName($in),
             },
         };
+    }
+
+    /**
+     * What the value is in PHP's words, as `get_debug_type` gives it, where that is text: a class
+     * name is the application's, and PHP lets one hold bytes that are not UTF-8, which no issue
+     * can say.
+     */
+    private static function typeName(mixed $in): string
+    {
+        return self::text(get_debug_type($in)) ?? 'object of a class with a non-UTF-8 name';
     }
 
     /**

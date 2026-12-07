@@ -375,7 +375,12 @@ final class Decoders
                 throw new \InvalidArgumentException("{$symbols} is not an enum");
             }
             foreach ($symbols::cases() as $case) {
-                $name = $case instanceof \BackedEnum && is_string($case->value) ? $case->value : $case->name;
+                // The symbols are the enum's names, which an issue lists: they are refused here,
+                // as listed ones are, where they are not text, and not where an input misses them.
+                $name = Arguments::text(
+                    $case instanceof \BackedEnum && is_string($case->value) ? $case->value : $case->name,
+                    'a symbol of the enum',
+                );
                 $byName[Text::asciiLower($name)] = $case;
             }
             $count = count($symbols::cases());
