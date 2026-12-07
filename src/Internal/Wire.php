@@ -7,6 +7,7 @@ namespace Raoh\Internal;
 use Raoh\PresentNull;
 use Raoh\Present;
 use Raoh\Absent;
+use Raoh\Input\InputModel;
 use Raoh\Internal\Number\Floats;
 use Raoh\Issues;
 use Raoh\Value\Decimal;
@@ -109,11 +110,11 @@ final class Wire
         }
         if (is_array($v)) {
             // Each element as metadata holds it; names that are not text are no names a map has.
-            return Input::members($v) === null && !array_is_list($v)
-                ? Input::kind($v)
+            return InputModel::members($v) === null && !array_is_list($v)
+                ? InputModel::actual($v)
                 : array_map(self::describe(...), $v);
         }
-        return self::kind($v) === null ? Input::kind($v) : $v;
+        return self::kind($v) === null ? InputModel::actual($v) : $v;
     }
 
     /**
@@ -155,11 +156,11 @@ final class Wire
     {
         return match (true) {
             $v === null, is_bool($v), is_int($v) => 'scalar',
-            is_string($v) => Input::text($v) === null ? null : 'scalar',
+            is_string($v) => InputModel::text($v) === null ? null : 'scalar',
             is_float($v) => 'float',
             $v instanceof Float32 => 'float32',
             self::isText($v) => 'text',
-            $v instanceof \UnitEnum => Input::text($v->name) === null ? null : 'enum',
+            $v instanceof \UnitEnum => InputModel::text($v->name) === null ? null : 'enum',
             $v instanceof Absent, $v instanceof PresentNull => 'presence',
             $v instanceof Present => self::kind($v->value) === null ? null : 'presence',
             $v instanceof Issues => 'issues',

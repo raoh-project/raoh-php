@@ -8,6 +8,7 @@ use Raoh\Internal\Arguments;
 use Raoh\Decoder;
 use Raoh\DecoderTrait;
 use Raoh\FieldDecoder;
+use Raoh\Input\InputModel;
 use Raoh\Internal\Input;
 use Raoh\Path;
 use Raoh\Result;
@@ -42,9 +43,9 @@ final class Field implements FieldDecoder
     public function decode(mixed $in, ?Path $path = null): Result
     {
         $at = ($path ?? Path::root())->append($this->name);
-        $members = Input::members($in);
+        $members = InputModel::members($in);
         if ($members === null) {
-            return Result::issue($at, 'type_mismatch', ['expected' => 'object', 'actual' => Input::kind($in)]);
+            return Result::issue($at, 'type_mismatch', ['expected' => 'object', 'actual' => InputModel::actual($in)]);
         }
         return $this->decoder->decode(Input::member($members, $this->name), $at);
     }

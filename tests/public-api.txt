@@ -244,6 +244,14 @@ final class Raoh\Field\OptionalNullableField implements Raoh\Decoder, Raoh\Field
   decode(mixed $in, ?Raoh\Path $path = null): Raoh\Result
   fieldName(): string
 
+final class Raoh\Input\InputModel
+  actual(mixed $in): string static
+  elements(mixed $in): ?array static {@return list<mixed>|null}
+  kind(mixed $in): Raoh\Input\Kind static
+  lexeme(mixed $in): ?string static
+  members(mixed $in): ?array static {@return array<array-key, mixed>|null}
+  text(mixed $in): ?string static
+
 final class Raoh\Input\Json
   parse(string $text, int $maxDepth = 512): mixed static
 
@@ -259,6 +267,17 @@ final class Raoh\Input\JsonObject implements Countable
   has(string $name): bool
   members(): Generator {@return \Generator<string, mixed>}
   names(): array {@return list<string>}
+
+enum Raoh\Input\Kind
+  case Array
+  case ArrayOrObject
+  case Boolean
+  case Missing
+  case Null
+  case Number
+  case Object
+  case Outside
+  case String
 
 final readonly class Raoh\Issue
   __construct(Raoh\Path $path, string $code, string $message, array $meta = [], bool $customMessage = false, ?string $messageKey = null): mixed {@param array<array-key, mixed> $meta}

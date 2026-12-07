@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Raoh\Input\InputModel` and `Raoh\Input\Kind`: how a PHP value is read as a value of the input model, which every decoder asks, for code that hands PHP values on to another reader of the input model and has to read them as the decoders do. `kind()` gives the kind of a value, read from `text()`, `lexeme()`, `elements()` and `members()` and from nothing else; `[]` is `Kind::ArrayOrObject`, and a value the model has no place for is `Kind::Outside`, which `actual()` names as a decoder's `type_mismatch` does
+
+### Fixed
+
+- A `stdClass` with a property name that is not UTF-8 is named `stdClass with a non-UTF-8 property name` in the `actual` of `type_mismatch`, and no longer `object`, which said a decoder of objects had refused an object
+
 ## [0.9.0] - 2026-10-06
 
 Follows the [Raoh Specification](https://github.com/raoh-project/raoh-specification) 0.9 and reads text with [notation-199x](https://github.com/raoh-project/notation-199x) 0.2.0, as Raoh for Java, TypeScript, Go and Rust 0.9.0 do. Checked with the specification's verifier: core, encode, messages-en and messages-ja are all conformant. The repository moved to [raoh-project/raoh-php](https://github.com/raoh-project/raoh-php).

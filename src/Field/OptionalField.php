@@ -9,6 +9,7 @@ use Raoh\Absent;
 use Raoh\Decoder;
 use Raoh\DecoderTrait;
 use Raoh\FieldDecoder;
+use Raoh\Input\InputModel;
 use Raoh\Internal\Input;
 use Raoh\Path;
 use Raoh\Result;
@@ -40,7 +41,7 @@ final class OptionalField implements FieldDecoder
 
     public function decode(mixed $in, ?Path $path = null): Result
     {
-        $value = Input::member(Input::members($in) ?? [], $this->name);
+        $value = Input::member(InputModel::members($in) ?? [], $this->name);
         if ($value instanceof Absent) {
             return Result::ok(null);
         }
