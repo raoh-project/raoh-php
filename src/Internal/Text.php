@@ -53,12 +53,13 @@ final class Text
      * the specification's "Issues in a log": a backslash as two, a tab, line feed or carriage
      * return as `\t`, `\n` or `\r`, and as `\u{…}` with its code point in lowercase hexadecimal
      * any other of U+0000 to U+001F and U+007F to U+009F, a line or paragraph separator (U+2028,
-     * U+2029), and a control of the Unicode Bidirectional Algorithm (U+061C, U+200E, U+200F,
+     * U+2029), and a character of the Unicode property Bidi_Control (U+061C, U+200E, U+200F,
      * U+202A to U+202E, U+2066 to U+2069). The list is fixed by the specification and written as
      * code points, so it does not follow PHP's Unicode version. No input can make one line read as
-     * two, and the input cannot change the order with characters nobody sees. The escapes keep the
-     * logical text, the characters a program reads from the line, not what a viewer shows: a
-     * viewer still orders right-to-left letters by their own direction.
+     * two, or embed, override or isolate a direction, or place a directional mark. The escapes keep
+     * the logical text, the characters a program reads from the line, not what a viewer shows:
+     * every other character keeps its own direction, seen or not, so a viewer still orders
+     * right-to-left letters, and a character that shows nothing such as U+3164, by their own.
      */
     public static function forLog(string $s): string
     {
@@ -73,6 +74,17 @@ final class Text
             },
             $s,
         ) ?? throw new \LogicException('forLog: the text is not UTF-8');
+    }
+
+    /**
+     * Text from the input quoted where a message of Raoh's own names it, as the specification's
+     * "Issues in a log" says: a double quote, the text written as {@see forLog()} writes it with a
+     * double quote in it written as `\"`, and a double quote. The quotation ends at the first
+     * double quote not written as `\"`.
+     */
+    public static function quotedForLog(string $s): string
+    {
+        return '"' . str_replace('"', '\"', self::forLog($s)) . '"';
     }
 
     /**

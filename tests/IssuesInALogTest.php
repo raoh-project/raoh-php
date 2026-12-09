@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Raoh\Tests;
 
 use PHPUnit\Framework\TestCase;
+use Raoh\Input\Json;
 use Raoh\Issue;
 use Raoh\Issues;
 use Raoh\Path;
@@ -13,8 +14,8 @@ use Raoh\Result;
 /**
  * The lines the specification's "Issues in a log" fixes: a path and a message holding every
  * character its table escapes, and the characters just outside each of its ranges, written as they
- * are; the empty path told from the path `/`; and the issues keeping their paths and messages as
- * they were.
+ * are; the empty path told from the path `/`; the issues keeping their paths and messages as
+ * they were; and the JSON reader's own message quoting a member name from the input.
  */
 final class IssuesInALogTest extends TestCase
 {
@@ -51,10 +52,28 @@ final class IssuesInALogTest extends TestCase
             . '/: at the member named by the empty string';
         $this->assertSame($lines, (string) $issues);
         $this->assertSame("Err[{$lines}]", (string) Result::err($issues));
+        try {
+            Result::err($issues)->getOrThrow();
+            $this->fail('getOrThrow() returned');
+        } catch (\RuntimeException $e) {
+            $this->assertSame("Decode failed:\n{$lines}", $e->getMessage());
+        }
 
         $first = $issues->toArray()[0];
         $this->assertSame($raw, $first->message);
         $this->assertEquals(Path::of($raw), $first->path);
         $this->assertSame('/' . str_replace('~', '~0', $raw), $first->path->toJsonPointer());
+    }
+
+    public function testTheJsonReaderQuotesARepeatedMemberName(): void
+    {
+        // a, a double quote, a line feed, b and U+202E, written with JSON's escapes.
+        $name = '"a\"\nb\u' . '202e"';
+        try {
+            Json::parse("{{$name}:1,{$name}:2}");
+            $this->fail('the repeated name was read');
+        } catch (\JsonException $e) {
+            $this->assertSame('the member name "a\"\nb\u{202e}" is repeated at byte 32', $e->getMessage());
+        }
     }
 }

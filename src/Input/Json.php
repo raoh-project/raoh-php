@@ -94,7 +94,7 @@ final class Json
             }
             $name = $this->string();
             if (array_key_exists($name, $members)) {
-                throw $this->error("the member name \"{$name}\" is repeated");
+                throw $this->error('the member name ' . Text::quotedForLog($name) . ' is repeated');
             }
             $this->skip();
             $this->expect(':');
