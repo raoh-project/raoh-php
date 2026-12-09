@@ -283,8 +283,9 @@ enum Raoh\Input\Kind
   case Outside
   case String
 
-final readonly class Raoh\Issue
+final readonly class Raoh\Issue implements Stringable
   __construct(Raoh\Path $path, string $code, string $message, array $meta = [], bool $customMessage = false, ?string $messageKey = null): mixed {@param array<array-key, mixed> $meta}
+  __toString(): string
   custom(Raoh\Path $path, string $code, string $message, array $meta = [], ?string $messageKey = null): Raoh\Issue static {@param array<array-key, mixed> $meta}
   derived(Raoh\Path $path, string $messageKey, array $meta = [], ?string $message = null): Raoh\Issue static {@param array<array-key, mixed> $meta}
   of(Raoh\Path $path, string $code, string $message, array $meta = [], ?string $messageKey = null): Raoh\Issue static {@param array<array-key, mixed> $meta}
@@ -299,7 +300,8 @@ final readonly class Raoh\Issue
   withCustomMessage(string $message): Raoh\Issue
   withMeta(array $meta): Raoh\Issue {@param array<array-key, mixed> $meta}
 
-final class Raoh\Issues
+final class Raoh\Issues implements Stringable
+  __toString(): string
   add(Raoh\Issue $issue): Raoh\Issues
   empty(): Raoh\Issues static
   flatten(): array {@return array<string, list<string>>}

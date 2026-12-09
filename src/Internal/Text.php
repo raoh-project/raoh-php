@@ -49,15 +49,19 @@ final class Text
     }
 
     /**
-     * The text for a line of a log, where it can hold text from the input: a backslash as two, a
-     * tab, line feed or carriage return as `\t`, `\n` or `\r`, and any other control character
-     * (general category Cc, DEL and C1 included) or a line or paragraph separator (U+2028, U+2029)
-     * as `\u{…}` with its code point in hexadecimal. No input can make one line read as two.
+     * The text for a line of a log, where it can hold text from the input, with the escapes of
+     * the specification's "Issues in a log": a backslash as two, a tab, line feed or carriage
+     * return as `\t`, `\n` or `\r`, and as `\u{…}` with its code point in lowercase hexadecimal
+     * any other of U+0000 to U+001F and U+007F to U+009F, a line or paragraph separator (U+2028,
+     * U+2029), and a character that overrides the order the Unicode Bidirectional Algorithm shows
+     * text in (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069). The list is fixed by
+     * the specification and written as code points, so it does not follow PHP's Unicode version.
+     * No input can make one line read as two or show its characters in another order.
      */
     public static function forLog(string $s): string
     {
         return preg_replace_callback(
-            '/[\\\\\p{Cc}\x{2028}\x{2029}]/u',
+            '/[\\\\\x{0}-\x{1f}\x{7f}-\x{9f}\x{2028}\x{2029}\x{61c}\x{200e}\x{200f}\x{202a}-\x{202e}\x{2066}-\x{2069}]/u',
             static fn (array $m): string => match ($m[0]) {
                 '\\' => '\\\\',
                 "\t" => '\t',

@@ -60,6 +60,15 @@ final class Issues
         return $this->items;
     }
 
+    /**
+     * The issues as lines of a log, each as {@see Issue::__toString()} writes it, in their order,
+     * separated by a line feed.
+     */
+    public function __toString(): string
+    {
+        return implode("\n", array_map(fn (Issue $i) => (string) $i, $this->items));
+    }
+
     public function rebase(Path $prefix): self
     {
         return new self(array_map(
