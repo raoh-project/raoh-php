@@ -152,7 +152,7 @@ final class Raoh\Combinator\Combiner
   strict(callable $f): Raoh\Decoder {@param callable $f; @return Decoder<mixed, mixed>}
 
 interface Raoh\Decoder {@template I; @template T}
-  decode(mixed $in, ?Raoh\Path $path = null): Raoh\Result {@param I $in; @return Result<T>}
+  decode(mixed $in, ?Raoh\Path $path = null): Raoh\Result {@param I $in; @param ?Path $path where the input is, used for error reporting, and the run the decode is part of; pass it, or a path made from it, to the decoders this one calls; @return Result<T>}
 
 trait Raoh\DecoderTrait {@template I; @template T}
   asList(): Raoh\Decoder {@return Decoder<mixed, list<T>>}
@@ -225,6 +225,11 @@ enum Raoh\ErrorCodes
   case TooSmall = 'too_small'
   case TypeMismatch = 'type_mismatch'
   case UnknownField = 'unknown_field'
+
+final class Raoh\EvaluationLimitExceededException extends RuntimeException
+  __construct(Raoh\Path $path): mixed {@param Path $path where the `lazy` the run did not enter is}
+  readonly $limit: int
+  readonly $path: Raoh\Path
 
 interface Raoh\FieldDecoder {@template I; @template T; @extends Decoder<I, T>}
   fieldName(): string
@@ -361,6 +366,8 @@ final class Raoh\Path implements Stringable
   __toString(): string
   append(string $segment): Raoh\Path
   appendPath(Raoh\Path $other): Raoh\Path
+  const LAZY_DEPTH_LIMIT = 128
+  enterLazy(): Raoh\Path
   of(string $first, string ...$rest): Raoh\Path static
   root(): Raoh\Path static
   segments(): array {@return list<string>}

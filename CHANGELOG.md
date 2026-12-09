@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `Raoh\Input\InputModel` and `Raoh\Input\Kind`: how a PHP value is read as a value of the input model, which every decoder asks, for code that hands PHP values on to another reader of the input model and has to read them as the decoders do. `kind()` gives the kind of a value, read from `text()`, `lexeme()`, `elements()` and `members()` and from nothing else; `[]` is `Kind::ArrayOrObject`, and a value the model has no place for is `Kind::Outside`, which `actual()` names as a decoder's `type_mismatch` does
+- A run goes at most 128 `lazy` decoders deep along one chain of calls, as the Raoh Specification's `evaluation.md` fixes. A run that would enter the 129th stops without resolving it, by throwing `Raoh\EvaluationLimitExceededException`, which holds the limit and the path of the `lazy` it did not enter. A stopped run is not an issue: `recover` does not replace it, `one_of` does not try another candidate, and decoders that gather issues do not gather it. `Path::enterLazy()` is what `lazy` calls, and `Path::LAZY_DEPTH_LIMIT` is the limit
 
 ### Changed
 

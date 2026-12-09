@@ -6,9 +6,40 @@ namespace Raoh;
 
 use Raoh\Internal\Arguments;
 
+/**
+ * Where a value is in the input: the names and indexes from the root to it.
+ *
+ * A path a decoder is given also carries how many {@see Decoders::lazy()} decoders the run is
+ * inside along the chain of calls that reached it. That count is state of the run, not part of
+ * the location. It is not a property of the path: PHP's `==` and PHPUnit's `assertEquals` compare
+ * every property, the parents' included, so a count kept in one would make two paths that name
+ * the same location unequal. It is kept beside the path object instead, and `==`, `assertEquals`,
+ * the segments and the JSON Pointer see the location alone. An {@see Issue} and a stopped run keep
+ * their path without it.
+ *
+ * A decoder that calls another as part of the same run passes the path it was given, or one made
+ * from it with {@see append()} or {@see appendPath()}. A path made with {@see root()} or
+ * {@see of()}, or any path that no decoder was given, starts a run of its own.
+ */
 final class Path
 {
+    /**
+     * The deepest a run goes into `lazy` decoders. The Raoh Specification fixes it for every
+     * implementation.
+     */
+    public const LAZY_DEPTH_LIMIT = 128;
+
     private static ?Path $root = null;
+
+    /**
+     * How many `lazy` decoders the run is inside, for each path object a run made one deeper or
+     * appended to; a path not held here is inside none. Only the path a decoder is given has its
+     * count read. The count of a parent is read by nothing, since a path never gives out its
+     * parent. An entry goes when its path does.
+     *
+     * @var \WeakMap<Path, int>|null
+     */
+    private static ?\WeakMap $lazyDepths = null;
 
     private function __construct(
         private readonly ?Path $parent,
@@ -31,13 +62,25 @@ final class Path
     }
 
     /**
+     * The path one segment below this one, part of the run this path is part of.
+     *
      * @throws \InvalidArgumentException when the segment is not UTF-8, which no member name is
      */
     public function append(string $segment): self
     {
-        return new self($this, Arguments::text($segment, 'a path segment'));
+        $path = new self($this, Arguments::text($segment, 'a path segment'));
+        // Asked here rather than through lazyDepth() and inRun(): every field and element appends,
+        // and a run that enters no lazy reaches neither call.
+        if (self::$lazyDepths !== null && isset(self::$lazyDepths[$this])) {
+            self::$lazyDepths[$path] = self::$lazyDepths[$this];
+        }
+        return $path;
     }
 
+    /**
+     * This path followed by the other's segments, part of the run this path is part of; the other
+     * path's run is not.
+     */
     public function appendPath(self $other): self
     {
         $result = $this;
@@ -64,6 +107,37 @@ final class Path
         return array_reverse($segs);
     }
 
+    /**
+     * The path a `lazy` decoder hands the decoder it supplies: this location, one `lazy` deeper in
+     * the run.
+     *
+     * Only {@see Decoders::lazy()} calls it.
+     *
+     * @throws EvaluationLimitExceededException when the run is already as deep in `lazy` decoders
+     *     as a run goes, which stops the run
+     */
+    public function enterLazy(): self
+    {
+        $depth = $this->lazyDepth();
+        if ($depth >= self::LAZY_DEPTH_LIMIT) {
+            throw new EvaluationLimitExceededException($this);
+        }
+        return self::inRun(new self($this->parent, $this->head), $depth + 1);
+    }
+
+    /**
+     * This location without the state of the run it was given in, as an issue keeps it.
+     *
+     * @internal
+     */
+    public function located(): self
+    {
+        if ($this->lazyDepth() === 0) {
+            return $this;
+        }
+        return $this->parent === null ? self::root() : new self($this->parent, $this->head);
+    }
+
     public function toJsonPointer(): string
     {
         if ($this->parent === null) {
@@ -79,5 +153,19 @@ final class Path
     public function __toString(): string
     {
         return $this->toJsonPointer();
+    }
+
+    private function lazyDepth(): int
+    {
+        return self::$lazyDepths[$this] ?? 0;
+    }
+
+    private static function inRun(self $path, int $lazyDepth): self
+    {
+        if ($lazyDepth > 0) {
+            self::$lazyDepths ??= new \WeakMap();
+            self::$lazyDepths[$path] = $lazyDepth;
+        }
+        return $path;
     }
 }

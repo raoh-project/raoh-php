@@ -454,6 +454,16 @@ final class Decoders
     /**
      * Lazily-evaluated decoder — useful for recursive/self-referential structures.
      *
+     * A run goes at most {@see Path::LAZY_DEPTH_LIMIT} (128) `lazy` decoders deep, counted along
+     * the chain of calls that reached it; the depth one field, element or candidate reaches is not
+     * carried to the next. A run that would enter the 129th stops there, without calling the
+     * supplier: it throws {@see EvaluationLimitExceededException}, which is not an issue, so no
+     * decoder recovers from it or tries another candidate. A decoder that calls another as part of
+     * the same run passes it the {@see Path} it was given, or one made from it; a decode started
+     * from a fresh path, or with none, is a new run with its own limit, and recursion across such
+     * runs is the caller's to bound. The limit bounds recursion through `lazy`; it does not promise
+     * that every decoder fits on the stack.
+     *
      * @template I
      * @template T
      * @param callable(): Decoder<I, T> $supplier
@@ -462,11 +472,13 @@ final class Decoders
     public static function lazy(callable $supplier): Decoder
     {
         return CallableDecoder::of(static function (mixed $in, ?Path $path = null) use ($supplier): Result {
+            // Entered first, so a run past the limit never calls the supplier.
+            $inside = ($path ?? Path::root())->enterLazy();
             $dec = $supplier();
             if (!$dec instanceof Decoder) {
                 throw new \LogicException('lazy: the supplier gave ' . get_debug_type($dec) . ', not a decoder');
             }
-            return $dec->decode($in, $path);
+            return $dec->decode($in, $inside);
         });
     }
 

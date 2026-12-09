@@ -509,6 +509,20 @@ $commentDecoder = combine(
 )->map(fn($body, $replies) => new Comment($body, $replies));
 ```
 
+A run goes at most 128 `lazy` decoders deep along one chain of calls, as the Raoh Specification's
+`evaluation.md` fixes for every implementation. Input nested deeper, or a `lazy` that reaches
+itself without reading any input, stops the run with `Raoh\EvaluationLimitExceededException`,
+which holds the limit in `$limit` and the path of the `lazy` it did not enter in `$path`. The
+depth one field, element or candidate reaches is not carried to the next. A stopped run is not an
+issue: `recover` does not replace it, `one_of` does not try another candidate, and `object`,
+`combine`, `list_of` and `dict` do not gather it or go on. The limit bounds recursion through
+`lazy`; it does not promise that every decoder fits on the stack. A decoder you write yourself
+passes the `Path` it was given, or one made from it with `append()`, to the decoders it calls. A
+decode started with no path or a fresh one, such as `Path::root()`, begins a new run with its own
+limit; recursion across such runs is not counted, and bounding it is the caller's to do. How deep
+the run is does not take part in comparing paths: two paths that name the same location are `==`
+whatever depth a run reached at either.
+
 ### `discriminate(...)` and `one_of(...)`
 
 For discriminated union decoding:
