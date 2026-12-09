@@ -96,7 +96,8 @@ trait DecoderTrait
     }
 
     /**
-     * The fallback in place of any failure.
+     * The fallback in place of whatever issues this decoder reports. A stopped run is not issues,
+     * and is not replaced.
      *
      * @param T $fallback
      * @return Decoder<I, T>
@@ -107,7 +108,8 @@ trait DecoderTrait
     }
 
     /**
-     * What the function computes from the issues, in place of any failure.
+     * What the function computes from the issues, in place of whatever issues this decoder
+     * reports. A stopped run is not issues: the function is not called for it.
      *
      * @param callable(Issues): T $recovery
      * @return Decoder<I, T>

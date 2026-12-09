@@ -80,11 +80,6 @@ class LazyDepthTest extends TestCase
         $supplied = 0;
         $decoder = self::tree($supplied);
 
-        $r = $decoder->decode(self::chain(self::LIMIT));
-        $this->assertInstanceOf(Ok::class, $r);
-        $this->assertSame(self::LIMIT + 1, $r->value);
-
-        $supplied = 0;
         try {
             $decoder->decode(self::chain(self::LIMIT + 1));
             $this->fail('the run did not stop');
@@ -104,6 +99,11 @@ class LazyDepthTest extends TestCase
             // This lazy supplies a decoder each time it is entered: once for each level it entered.
             $this->assertSame(self::LIMIT, $supplied);
         }
+
+        // The run that stopped leaves nothing behind for the next.
+        $r = $decoder->decode(self::chain(self::LIMIT));
+        $this->assertInstanceOf(Ok::class, $r);
+        $this->assertSame(self::LIMIT + 1, $r->value);
     }
 
     public function testALazyThatIsItsOwnDecoderStops(): void
@@ -120,6 +120,18 @@ class LazyDepthTest extends TestCase
         } catch (EvaluationLimitExceededException $stop) {
             $this->assertEquals(Path::root(), $stop->path);
             $this->assertSame('a run would go deeper than 128 lazy decoders at the root', $stop->getMessage());
+        }
+
+        // The message writes a member name for a log; the path keeps it as it is.
+        try {
+            Decoders::dict($self)->decode(["a\nb\\c\u{7f}\u{2028}" => 'x']);
+            $this->fail('the run did not stop');
+        } catch (EvaluationLimitExceededException $stop) {
+            $this->assertEquals(Path::of("a\nb\\c\u{7f}\u{2028}"), $stop->path);
+            $this->assertSame(
+                'a run would go deeper than 128 lazy decoders at /a\nb\\\\c\u{7f}\u{2028}',
+                $stop->getMessage(),
+            );
         }
     }
 

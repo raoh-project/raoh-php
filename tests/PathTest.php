@@ -84,6 +84,8 @@ class PathTest extends TestCase
                 $this->addToAssertionCount(1);
             }
         }
+        // A path appended keeps its location and leaves its run behind.
+        self::deepestAt(Path::root()->appendPath($deepest->append('x')));
     }
 
     /**

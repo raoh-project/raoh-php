@@ -12,8 +12,8 @@ namespace Raoh;
  * decoder turns it into one, `recover` does not replace it with its fallback, `oneOf` does not go
  * on to the next candidate, and decoders that gather issues do not go on. It ends the whole run.
  *
- * The exception keeps the limit and where the run stopped, as a location alone, without the state
- * of the run: a decode given {@see $path} starts counting `lazy` decoders from none. Its message is
+ * The exception keeps the limit and where the run stopped, as a location alone: a decode given
+ * {@see $path} starts counting `lazy` decoders from none. Its message is
  * made from those two when it is made, and nothing changes any of the three afterwards.
  */
 final class EvaluationLimitExceededException extends \RuntimeException
@@ -25,15 +25,18 @@ final class EvaluationLimitExceededException extends \RuntimeException
     public readonly Path $path;
 
     /**
+     * The message writes the path as {@see Path::logText()} does: a control character or a line
+     * separator in a member name as an escape, and a backslash as two.
+     *
      * @param Path $path where the `lazy` the run did not enter is
+     * @internal
      */
     public function __construct(Path $path)
     {
         $this->limit = Path::LAZY_DEPTH_LIMIT;
         $this->path = $path->located();
-        $at = $this->path->toJsonPointer();
         parent::__construct(
-            "a run would go deeper than {$this->limit} lazy decoders at " . ($at === '' ? 'the root' : $at),
+            "a run would go deeper than {$this->limit} lazy decoders at " . $this->path->logText('the root'),
         );
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Raoh;
 
 use Raoh\Internal\Arguments;
+use Raoh\Internal\Text;
 
 /**
  * Where a value is in the input: the names and indexes from the root to it.
@@ -14,8 +15,8 @@ use Raoh\Internal\Arguments;
  * the location. It is not a property of the path: PHP's `==` and PHPUnit's `assertEquals` compare
  * every property, the parents' included, so a count kept in one would make two paths that name
  * the same location unequal. It is kept beside the path object instead, and `==`, `assertEquals`,
- * the segments and the JSON Pointer see the location alone. An {@see Issue} and a stopped run keep
- * their path without it.
+ * the segments and the JSON Pointer see the location alone. The path an {@see Issue} or a stopped
+ * run keeps counts as inside no `lazy` decoder: a decode given it starts a run of its own.
  *
  * A decoder that calls another as part of the same run passes the path it was given, or one made
  * from it with {@see append()} or {@see appendPath()}. A path made with {@see root()} or
@@ -35,7 +36,8 @@ final class Path
      * How many `lazy` decoders the run is inside, for each path object a run made one deeper or
      * appended to; a path not held here is inside none. Only the path a decoder is given has its
      * count read. The count of a parent is read by nothing, since a path never gives out its
-     * parent. An entry goes when its path does.
+     * parent. An entry goes when its path does, so the entries of the parents of a path an issue
+     * keeps last as long as the issue, unread.
      *
      * @var \WeakMap<Path, int>|null
      */
@@ -115,6 +117,7 @@ final class Path
      *
      * @throws EvaluationLimitExceededException when the run is already as deep in `lazy` decoders
      *     as a run goes, which stops the run
+     * @internal
      */
     public function enterLazy(): self
     {
@@ -126,7 +129,7 @@ final class Path
     }
 
     /**
-     * This location without the state of the run it was given in, as an issue keeps it.
+     * This location as an issue keeps it: a path that counts as inside no `lazy` decoder.
      *
      * @internal
      */
@@ -153,6 +156,18 @@ final class Path
     public function __toString(): string
     {
         return $this->toJsonPointer();
+    }
+
+    /**
+     * This path for a line of a log: `$root` at the root, and elsewhere the JSON Pointer with the
+     * escapes of {@see Text::forLog()}, so that no member name can make one line read as two.
+     * Every text of this library that names a path for a person writes it with this.
+     *
+     * @internal
+     */
+    public function logText(string $root): string
+    {
+        return $this->parent === null ? $root : Text::forLog($this->toJsonPointer());
     }
 
     private function lazyDepth(): int

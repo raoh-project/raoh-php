@@ -49,6 +49,27 @@ final class Text
     }
 
     /**
+     * The text for a line of a log, where it can hold text from the input: a backslash as two, a
+     * tab, line feed or carriage return as `\t`, `\n` or `\r`, and any other control character
+     * (general category Cc, DEL and C1 included) or a line or paragraph separator (U+2028, U+2029)
+     * as `\u{…}` with its code point in hexadecimal. No input can make one line read as two.
+     */
+    public static function forLog(string $s): string
+    {
+        return preg_replace_callback(
+            '/[\\\\\p{Cc}\x{2028}\x{2029}]/u',
+            static fn (array $m): string => match ($m[0]) {
+                '\\' => '\\\\',
+                "\t" => '\t',
+                "\n" => '\n',
+                "\r" => '\r',
+                default => sprintf('\u{%x}', self::at($m[0], 0)[0]),
+            },
+            $s,
+        ) ?? throw new \LogicException('forLog: the text is not UTF-8');
+    }
+
+    /**
      * A-Z read as a-z, and nothing else: the ASCII case folding the specification asks where it
      * compares ASCII case-insensitively (`toBool`, `enum`, a URI's scheme, a UUID's digits), which
      * strtolower does by locale before PHP 8.2.

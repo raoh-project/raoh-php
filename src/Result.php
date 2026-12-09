@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Raoh;
 
 use Raoh\Internal\Arguments;
+use Raoh\Internal\Text;
 
 /**
  * @template-covariant T
@@ -165,6 +166,11 @@ abstract readonly class Result
     }
 
     /**
+     * The value, or a `\RuntimeException` whose message has a line for each issue: its path, or
+     * `(root)`, and its message. Both may hold text from the input, such as the name of an unknown
+     * member, so they are written as {@see Path::logText()} writes a path, and no input can make
+     * one issue read as two.
+     *
      * @return T
      * @throws \RuntimeException
      */
@@ -173,8 +179,8 @@ abstract readonly class Result
         return $this->fold(
             fn ($v) => $v,
             fn (Issues $issues) => throw new \RuntimeException(
-                'Decode failed: ' . implode('; ', array_map(
-                    fn (Issue $i) => ($i->path->toJsonPointer() ?: '/') . ': ' . $i->message,
+                'Decode failed:' . implode('', array_map(
+                    fn (Issue $i) => "\n" . $i->path->logText('(root)') . ': ' . Text::forLog($i->message),
                     $issues->toArray(),
                 )),
             ),

@@ -227,7 +227,6 @@ enum Raoh\ErrorCodes
   case UnknownField = 'unknown_field'
 
 final class Raoh\EvaluationLimitExceededException extends RuntimeException
-  __construct(Raoh\Path $path): mixed {@param Path $path where the `lazy` the run did not enter is}
   readonly $limit: int
   readonly $path: Raoh\Path
 
@@ -367,7 +366,6 @@ final class Raoh\Path implements Stringable
   append(string $segment): Raoh\Path
   appendPath(Raoh\Path $other): Raoh\Path
   const LAZY_DEPTH_LIMIT = 128
-  enterLazy(): Raoh\Path
   of(string $first, string ...$rest): Raoh\Path static
   root(): Raoh\Path static
   segments(): array {@return list<string>}

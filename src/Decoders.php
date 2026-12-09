@@ -295,7 +295,8 @@ final class Decoders
     }
 
     /**
-     * The fallback in place of any failure.
+     * The fallback in place of whatever issues the decoder reports. A stopped run is not issues,
+     * and is not replaced.
      *
      * The fallback is the value itself. A function is refused: until 0.9 a callable was called with
      * the issues, which {@see recoverWith()} does now.
@@ -312,7 +313,8 @@ final class Decoders
     }
 
     /**
-     * What the function computes from the issues, in place of any failure.
+     * What the function computes from the issues, in place of whatever issues the decoder
+     * reports. A stopped run is not issues: the function is not called for it.
      *
      * @template T
      * @param Decoder<mixed, T> $dec
@@ -328,8 +330,9 @@ final class Decoders
     }
 
     /**
-     * The first candidate that succeeds on the input. When every one fails, `one_of_failed` at
-     * the input's path, listing in `candidates` the issues of each, by index.
+     * The first candidate that succeeds on the input. When every one reports issues,
+     * `one_of_failed` at the input's path, listing in `candidates` the issues of each, by index.
+     * A candidate whose run stops ends the run there, and the next is not tried.
      *
      * @template T
      * @param Decoder<mixed, T> ...$candidates

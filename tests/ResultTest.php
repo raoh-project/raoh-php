@@ -73,10 +73,13 @@ class ResultTest extends TestCase
         $this->assertSame(42, Result::ok(42)->getOrThrow());
     }
 
-    public function testGetOrThrowThrowsOnErr(): void
+    public function testGetOrThrowThrowsOnErrWithALineForEachIssueThatNoInputCanSplit(): void
     {
+        $issues = Issues::empty()
+            ->add(Issue::of(Path::root(), 'required', 'required'))
+            ->add(Issue::of(Path::of("a\nb\\c"), 'unknown_field', "x\r\n/d: forged\u{2028}"));
         $this->expectException(\RuntimeException::class);
-        $issues = Issues::empty()->add(Issue::of(Path::root(), 'required', 'required'));
+        $this->expectExceptionMessage("Decode failed:\n(root): required\n/a\\nb\\\\c: x\\r\\n/d: forged\\u{2028}");
         Result::err($issues)->getOrThrow();
     }
 
