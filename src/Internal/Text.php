@@ -53,10 +53,12 @@ final class Text
      * the specification's "Issues in a log": a backslash as two, a tab, line feed or carriage
      * return as `\t`, `\n` or `\r`, and as `\u{…}` with its code point in lowercase hexadecimal
      * any other of U+0000 to U+001F and U+007F to U+009F, a line or paragraph separator (U+2028,
-     * U+2029), and a character that overrides the order the Unicode Bidirectional Algorithm shows
-     * text in (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069). The list is fixed by
-     * the specification and written as code points, so it does not follow PHP's Unicode version.
-     * No input can make one line read as two or show its characters in another order.
+     * U+2029), and a control of the Unicode Bidirectional Algorithm (U+061C, U+200E, U+200F,
+     * U+202A to U+202E, U+2066 to U+2069). The list is fixed by the specification and written as
+     * code points, so it does not follow PHP's Unicode version. No input can make one line read as
+     * two, and the input cannot change the order with characters nobody sees. The escapes keep the
+     * logical text, the characters a program reads from the line, not what a viewer shows: a
+     * viewer still orders right-to-left letters by their own direction.
      */
     public static function forLog(string $s): string
     {

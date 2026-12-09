@@ -11,27 +11,50 @@ use Raoh\Path;
 use Raoh\Result;
 
 /**
- * The lines the specification's "Issues in a log" fixes, for a row of its table each, in a path
- * and in a message.
+ * The lines the specification's "Issues in a log" fixes: a path and a message holding every
+ * character its table escapes, and the characters just outside each of its ranges, written as they
+ * are; the empty path told from the path `/`; and the issues keeping their paths and messages as
+ * they were.
  */
 final class IssuesInALogTest extends TestCase
 {
-    public function testEachRowOfTheTableIsEscapedInAPathAndInAMessage(): void
+    public function testEveryCharacterTheTableEscapesIsEscapedAndItsNeighboursAreNot(): void
     {
-        $text = ["nul\u{0}", "tab\t", "lf\n", "cr\r", "esc\u{1b}", "del\u{7f}", "nel\u{85}", "csi\u{9b}",
-            "ls\u{2028}", "ps\u{2029}", "rlo\u{202e}", '\\', "\u{1f600}", 'a:b'];
+        $held = '';
+        $escaped = '';
+        $ranges = [[0x0, 0x1f], [0x7f, 0x9f], [0x2028, 0x2029], [0x61c, 0x61c], [0x200e, 0x200f],
+            [0x202a, 0x202e], [0x2066, 0x2069]];
+        foreach ($ranges as [$from, $to]) {
+            for ($c = $from; $c <= $to; $c++) {
+                $held .= mb_chr($c, 'UTF-8');
+                $escaped .= match ($c) {
+                    0x9 => '\t',
+                    0xa => '\n',
+                    0xd => '\r',
+                    default => sprintf('\u{%x}', $c),
+                };
+            }
+        }
+        $held .= '\\';
+        $escaped .= '\\\\';
+        $neighbours = "\u{20}\u{7e}\u{a0}\u{61b}\u{61d}\u{200d}\u{2010}\u{2027}\u{202f}\u{2065}\u{206a}";
+        $raw = $held . $neighbours . ':';
         $issues = Issues::of([
-            Issue::of(Path::root(), 'c', implode(' ', $text)),
-            Issue::of(Path::of(''), 'c', 'm'),
-            Issue::of(Path::of(...$text), 'c', 'm'),
+            Issue::of(Path::of($raw), 'c', $raw),
+            Issue::of(Path::root(), 'c', 'at the root'),
+            Issue::of(Path::of(''), 'c', 'at the member named by the empty string'),
         ]);
 
-        $lines = '(root): nul\u{0} tab\t lf\n cr\r esc\u{1b} del\u{7f} nel\u{85} csi\u{9b} ls\u{2028}'
-            . " ps\\u{2029} rlo\\u{202e} \\\\ \u{1f600} a:b\n"
-            . "/: m\n"
-            . '/nul\u{0}/tab\t/lf\n/cr\r/esc\u{1b}/del\u{7f}/nel\u{85}/csi\u{9b}/ls\u{2028}'
-            . "/ps\\u{2029}/rlo\\u{202e}/\\\\/\u{1f600}/a\\u{3a}b: m";
+        $lines = '/' . $escaped . str_replace('~', '~0', $neighbours) . '\u{3a}: '
+            . $escaped . $neighbours . ":\n"
+            . "(root): at the root\n"
+            . '/: at the member named by the empty string';
         $this->assertSame($lines, (string) $issues);
         $this->assertSame("Err[{$lines}]", (string) Result::err($issues));
+
+        $first = $issues->toArray()[0];
+        $this->assertSame($raw, $first->message);
+        $this->assertEquals(Path::of($raw), $first->path);
+        $this->assertSame('/' . str_replace('~', '~0', $raw), $first->path->toJsonPointer());
     }
 }
