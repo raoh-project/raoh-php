@@ -10,9 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `Raoh\Input\InputModel` and `Raoh\Input\Kind`: how a PHP value is read as a value of the input model, which every decoder asks, for code that hands PHP values on to another reader of the input model and has to read them as the decoders do. `kind()` gives the kind of a value, read from `text()`, `lexeme()`, `elements()` and `members()` and from nothing else; `[]` is `Kind::ArrayOrObject`, and a value the model has no place for is `Kind::Outside`, which `actual()` names as a decoder's `type_mismatch` does
+- A run goes at most 128 `lazy` decoders deep along one chain of calls, as the Raoh Specification's `evaluation.md` fixes. A run that would enter the 129th stops without resolving it, by throwing `Raoh\EvaluationLimitExceededException`, which holds the limit and the path of the `lazy` it did not enter. A stopped run is not an issue: `recover` does not replace it, `one_of` does not try another candidate, and decoders that gather issues do not gather it. `Path::LAZY_DEPTH_LIMIT` is the limit. The exception's message writes the path for a log: a backslash as two, and a control character or a line or paragraph separator in a member name as an escape
 
 ### Changed
 
+- The message of the exception `Result::getOrThrow()` throws has a line for each issue, and writes each path and message for a log, as the stop's message writes its path: text from the input, such as the name of an unknown member, can no longer make one issue read as two. The root is `(root)`, where it was `/`, which names the member `""`
 - An object of a class that extends `stdClass` is no longer read as an object: reading its properties would run the property hooks such a class can declare, which are the application's code. It is `Kind::Outside`, as an object of any other class is, and a decoder that refuses it as a type mismatch names its class; an object read as one is a `stdClass` itself, as `json_decode` and `(object)` make, or a `JsonObject`
 
 ### Fixed

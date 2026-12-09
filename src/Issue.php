@@ -12,6 +12,13 @@ final readonly class Issue
     public readonly string $messageKey;
 
     /**
+     * Where the input does not conform. How deep in `lazy` decoders the run was there is not part
+     * of that, and a path kept with it would carry one run's state into another, so the issue
+     * keeps the location alone (see {@see Path}).
+     */
+    public readonly Path $path;
+
+    /**
      * An issue holds what a client writes as JSON, so its code, message key, message and metadata
      * are refused here when they are not: a string that is not UTF-8, metadata that is not a map
      * from names or holds a value {@see Wire} does not write, and a message key that does not
@@ -22,13 +29,14 @@ final readonly class Issue
      * @throws \InvalidArgumentException
      */
     public function __construct(
-        public readonly Path $path,
+        Path $path,
         public readonly string $code,
         public readonly string $message,
         public readonly array $meta = [],
         public readonly bool $customMessage = false,
         ?string $messageKey = null,
     ) {
+        $this->path = $path->located();
         Arguments::text($code, "an issue's code");
         Arguments::text($message, "an issue's message");
         $this->messageKey = Arguments::text($messageKey ?? $code, "an issue's message key");

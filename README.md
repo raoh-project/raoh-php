@@ -9,7 +9,7 @@ It is built around a parse-don't-validate approach:
 
 - decode at the boundary
 - keep invalid states out of the domain model
-- return failures as values instead of throwing
+- return invalid input as issues instead of throwing
 - attach structured errors to precise paths
 
 raoh-php is closer to a parser/decoder library than to a traditional validation library.
@@ -38,7 +38,7 @@ The tests that run the specification's suite read it from `RAOH_SPECIFICATION_DI
 
 The tools that judge the code, PHPStan and PHPUnit, are required at exact versions. `composer.lock` is not committed, so the library is tested with the versions of its dependencies its users resolve; a tool is no such dependency, and a release of one would otherwise change what CI says of a change that did not change. Moving to a newer one is a change of its own.
 
-Three rules hold the library together, and a test holds each one for every entry point rather than for the ones someone remembered. Decoding never throws: whatever PHP value a decoder is handed, `Input\InputModel` reads it, and bad input is an issue (`TotalityTest` runs every decoder of the suite on values outside the input model). What a caller gives is checked where it is given: `Internal\Arguments` reads every argument the library keeps, and a string that is not UTF-8 is refused (`EntryPointTest` finds every public entry point that takes a string by reflection). A public value type holds its own invariants whoever makes it (`InvariantTest`). And what is known when a decoder is built is checked then: `BuildOrRefuseTest` calls every public entry point that gives a decoder with each argument replaced by values wrong in the ways an argument can be, and each call is refused or gives a decoder that decodes good and bad input without throwing. `tests/public-api.txt` records the public API, and a test fails when the code differs from it: a pull request that changes the API writes it again with `composer public-api`, and says in `CHANGELOG.md` what the change means for code that uses raoh-php.
+Three rules hold the library together, and a test holds each one for every entry point rather than for the ones someone remembered. Decoding never throws for bad input: whatever PHP value a decoder is handed, `Input\InputModel` reads it, and bad input is an issue (`TotalityTest` runs every decoder of the suite on values outside the input model). Besides what a function the program gives throws, the one exception a decode throws is `EvaluationLimitExceededException`, for a run that would go deeper than 128 `lazy` decoders, which ends without an answer and says nothing about whether the input conforms. What a caller gives is checked where it is given: `Internal\Arguments` reads every argument the library keeps, and a string that is not UTF-8 is refused (`EntryPointTest` finds every public entry point that takes a string by reflection). A public value type holds its own invariants whoever makes it (`InvariantTest`). And what is known when a decoder is built is checked then: `BuildOrRefuseTest` calls every public entry point that gives a decoder with each argument replaced by values wrong in the ways an argument can be, and each call is refused or gives a decoder that decodes good and bad input without throwing. `tests/public-api.txt` records the public API, and a test fails when the code differs from it: a pull request that changes the API writes it again with `composer public-api`, and says in `CHANGELOG.md` what the change means for code that uses raoh-php.
 
 ## Package Layout
 
@@ -467,8 +467,8 @@ The `Decoders` class and boundary functions provide reusable combinators.
 
 - `Decoders::lazy(callable $fn)` — for recursive decoders
 - `Decoders::withDefault(Decoder $dec, mixed $fallback)`, `$dec->withDefault($fallback)` — the default for a null or absent input; the value itself, so a Closure is refused
-- `Decoders::recover(Decoder $dec, mixed $fallback)`, `$dec->recover($fallback)` — the fallback for any decoding failure, the value itself; `recoverWith(fn (Issues $issues) => ...)` computes it from the issues
-- `Decoders::oneOf(Decoder ...$candidates)` — the first candidate that succeeds; `one_of_failed` with each candidate's issues if all fail
+- `Decoders::recover(Decoder $dec, mixed $fallback)`, `$dec->recover($fallback)` — the fallback for whatever issues the decoder reports, the value itself, while a stopped run is not replaced; `recoverWith(fn (Issues $issues) => ...)` computes it from the issues
+- `Decoders::oneOf(Decoder ...$candidates)` — the first candidate that succeeds; `one_of_failed` with each candidate's issues if every one reports issues
 - `discriminate($field, ['circle' => $circle, 'square' => $square])` — the variant the tag member names; `discriminate_by($field, $tag, $variants)` reads the tag with a decoder of its own
 - `enum_of(['RED', 'GREEN'])` or `enum_of(Color::class)` — one of the symbols, ASCII case-insensitively: a string-backed enum's symbols are its values, any other enum's its case names
 - `literal('v1')` — exactly that string
@@ -509,6 +509,20 @@ $commentDecoder = combine(
 )->map(fn($body, $replies) => new Comment($body, $replies));
 ```
 
+A run goes at most 128 `lazy` decoders deep along one chain of calls, as the Raoh Specification's
+`evaluation.md` fixes for every implementation. Input nested deeper, or a `lazy` that reaches
+itself without reading any input, stops the run with `Raoh\EvaluationLimitExceededException`,
+which holds the limit in `$limit` and the path of the `lazy` it did not enter in `$path`. The
+depth one field, element or candidate reaches is not carried to the next. A stopped run is not an
+issue: `recover` does not replace it, `one_of` does not try another candidate, and `object`,
+`combine`, `list_of` and `dict` do not gather it or go on. The limit bounds recursion through
+`lazy`; it does not promise that every decoder fits on the stack. A decoder you write yourself
+passes the `Path` it was given, or one made from it with `append()`, to the decoders it calls. A
+decode started with no path or a fresh one, such as `Path::root()`, begins a new run with its own
+limit; recursion across such runs is not counted, and bounding it is the caller's to do. How deep
+the run is does not take part in comparing paths: two paths that name the same location are `==`
+whatever depth a run reached at either.
+
 ### `discriminate(...)` and `one_of(...)`
 
 For discriminated union decoding:
@@ -520,7 +534,7 @@ $contactDecoder = discriminate('kind', [
 ]);
 ```
 
-A tag that names no variant gives `not_allowed` at `/kind`. When there is no tag, `one_of(...)` tries each candidate in turn; if all fail, `one_of_failed` is returned with candidate-specific errors in `meta.candidates`.
+A tag that names no variant gives `not_allowed` at `/kind`. When there is no tag, `one_of(...)` tries each candidate in turn; if every one reports issues, `one_of_failed` is returned with candidate-specific errors in `meta.candidates`.
 
 ### `withDefault(...)` vs `recover(...)`
 
@@ -530,7 +544,7 @@ Use `withDefault(...)` when a value is conceptually optional and you want a fall
 field('role', enum_of(Role::class)->withDefault(Role::Member))
 ```
 
-Use `recover(...)` when you want to tolerate any decoding failure:
+Use `recover(...)` when you want to tolerate whatever issues the decoder reports:
 
 ```php
 field('pageSize', int_()->range(1, 100)->recover(20))
