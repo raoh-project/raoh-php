@@ -6,6 +6,7 @@ namespace Raoh;
 
 use Raoh\Internal\Wire;
 use Raoh\Internal\Arguments;
+use Raoh\Internal\Text;
 
 final readonly class Issue
 {
@@ -88,6 +89,18 @@ final readonly class Issue
         ?string $messageKey = null,
     ): self {
         return new self($path, $code, $message, $meta, true, $messageKey);
+    }
+
+    /**
+     * This issue as one line of a log, `path: message`, with the root written `(root)`. A member
+     * name or a message can come from the input, so the path is written as
+     * {@see Path::logText()} writes it and the message with the escapes of
+     * {@see Text::forLog()}, and no input can make the line read as two. Every text of this
+     * library that lists issues for a person writes each with this.
+     */
+    public function __toString(): string
+    {
+        return $this->path->logText('(root)') . ': ' . Text::forLog($this->message);
     }
 
     public function withCustomMessage(string $message): self

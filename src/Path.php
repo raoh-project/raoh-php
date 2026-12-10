@@ -160,14 +160,17 @@ final class Path
 
     /**
      * This path for a line of a log: `$root` at the root, and elsewhere the JSON Pointer with the
-     * escapes of {@see Text::forLog()}, so that no member name can make one line read as two.
-     * Every text of this library that names a path for a person writes it with this.
+     * escapes of {@see Text::forLog()} and a colon as `\u{3a}`, so that no member name can make
+     * one line read as two or move where the path ends and the message begins. Every text of this
+     * library that names a path for a person writes it with this.
      *
      * @internal
      */
     public function logText(string $root): string
     {
-        return $this->parent === null ? $root : Text::forLog($this->toJsonPointer());
+        return $this->parent === null
+            ? $root
+            : str_replace(':', '\u{3a}', Text::forLog($this->toJsonPointer()));
     }
 
     private function lazyDepth(): int

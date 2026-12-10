@@ -21,11 +21,11 @@ final readonly class Err extends Result
         }
     }
 
+    /**
+     * `Err[`, the issues as {@see Issues::__toString()} writes them, and `]`.
+     */
     public function __toString(): string
     {
-        return 'Err[' . implode(', ', array_map(
-            fn (Issue $i) => ($i->path->toJsonPointer() ?: '/') . ': ' . $i->message,
-            $this->issues->toArray(),
-        )) . ']';
+        return 'Err[' . $this->issues . ']';
     }
 }

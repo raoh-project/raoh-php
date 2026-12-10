@@ -124,12 +124,12 @@ class LazyDepthTest extends TestCase
 
         // The message writes a member name for a log; the path keeps it as it is.
         try {
-            Decoders::dict($self)->decode(["a\nb\\c\u{7f}\u{2028}" => 'x']);
+            Decoders::dict($self)->decode(["a\nb\\c\u{7f}\u{2028}:" => 'x']);
             $this->fail('the run did not stop');
         } catch (EvaluationLimitExceededException $stop) {
-            $this->assertEquals(Path::of("a\nb\\c\u{7f}\u{2028}"), $stop->path);
+            $this->assertEquals(Path::of("a\nb\\c\u{7f}\u{2028}:"), $stop->path);
             $this->assertSame(
-                'a run would go deeper than 128 lazy decoders at /a\nb\\\\c\u{7f}\u{2028}',
+                'a run would go deeper than 128 lazy decoders at /a\nb\\\\c\u{7f}\u{2028}\u{3a}',
                 $stop->getMessage(),
             );
         }
