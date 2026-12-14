@@ -39,10 +39,12 @@ final class Arguments
      * one is made anew. An array or a presence that holds none is kept as it is: an array keeps the
      * key `$a[] =` takes next, and a presence is the same object.
      *
-     * A PHP array holds itself only through a reference, and a presence only through an array, so a
-     * value that holds itself is refused here, with `$refusal`, and every walk the library makes
-     * over what it keeps ends. Two slots that refer to one value without holding each other are
-     * kept as two copies of it.
+     * A PHP array holds itself only through a reference. A presence its constructor made holds
+     * itself only through an array, and one `unserialize()` made can hold itself directly. The walk
+     * keeps the references and the presences it is inside, and one it meets again inside itself is
+     * a value that holds itself, refused here with `$refusal`, so every walk the library makes over
+     * what it keeps ends. Two slots that refer to one value, and a presence held in two places,
+     * without holding themselves, are kept as two copies of it.
      *
      * The value kept is of the same type as the value, which is what the template says.
      *
@@ -64,12 +66,20 @@ final class Arguments
      * The value with no reference in it, setting `$made` when that is not the value given.
      *
      * @param class-string<\Exception> $refusal
-     * @param array<string, true> $inside the references the walk is in now, by their ids
+     * @param array<string, true> $inside the references and presences the walk is in now, a
+     *                                    reference by `r` and its id, a presence by `p` and its
+     *                                    object id
      */
     private static function unreferenced(mixed $value, string $what, string $refusal, array &$inside, bool &$made): mixed
     {
         if ($value instanceof Present) {
+            $presence = 'p' . spl_object_id($value);
+            if (isset($inside[$presence])) {
+                throw new $refusal("{$what} holds itself");
+            }
+            $inside[$presence] = true;
             $kept = self::unreferenced($value->value, $what, $refusal, $inside, $made);
+            unset($inside[$presence]);
             return $made ? new Present($kept) : $value;
         }
         if (!is_array($value)) {
@@ -78,7 +88,8 @@ final class Arguments
         $copy = null;
         $at = 0;
         foreach ($value as $key => $element) {
-            $reference = \ReflectionReference::fromArrayElement($value, $key)?->getId();
+            $id = \ReflectionReference::fromArrayElement($value, $key)?->getId();
+            $reference = $id === null ? null : 'r' . $id;
             if ($reference !== null) {
                 if (isset($inside[$reference])) {
                     throw new $refusal("{$what} holds itself");
@@ -86,7 +97,10 @@ final class Arguments
                 $inside[$reference] = true;
             }
             $elementMade = false;
-            $kept = self::unreferenced($element, $what, $refusal, $inside, $elementMade);
+            // Only an array or a presence holds anything to walk.
+            $kept = is_array($element) || $element instanceof Present
+                ? self::unreferenced($element, $what, $refusal, $inside, $elementMade)
+                : $element;
             if ($reference !== null) {
                 unset($inside[$reference]);
             }

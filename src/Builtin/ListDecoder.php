@@ -74,8 +74,7 @@ final class ListDecoder extends BaseDecoder
     public function contains(mixed $element, ?string $message = null): static
     {
         $message = Arguments::message($message);
-        $element = Arguments::held($element, 'the element');
-        Wire::check($element, 'the element');
+        $element = Wire::kept($element, 'the element');
         $key = Values::key($element);
         return $this->check(
             static function (array $v) use ($key): bool {
@@ -104,8 +103,7 @@ final class ListDecoder extends BaseDecoder
         if ($elements === []) {
             throw new \InvalidArgumentException('containsAll: the elements must not be empty');
         }
-        $elements = Arguments::held($elements, 'the elements');
-        Wire::check($elements, 'the elements');
+        $elements = Wire::kept($elements, 'the elements');
         $keys = array_map(Values::key(...), $elements);
         return $this->then(static function (array $v, Path $p) use ($elements, $keys, $message): Result {
             $present = [];

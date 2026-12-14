@@ -43,14 +43,15 @@ final readonly class Issue
         ?string $messageKey = null,
     ) {
         $this->path = $path->located();
+        // The metadata first: a message derived from it holds what it holds, and is refused for
+        // what the metadata is.
+        $this->meta = Wire::keptMap($meta, "an issue's metadata");
         Arguments::text($code, "an issue's code");
         Arguments::text($message, "an issue's message");
         $this->messageKey = Arguments::text($messageKey ?? $code, "an issue's message key");
         if ($this->messageKey !== $code && !str_starts_with($this->messageKey, $code . '.')) {
             throw new \InvalidArgumentException("the message key {$this->messageKey} does not refine the code {$code}");
         }
-        $this->meta = Arguments::held($meta, "an issue's metadata");
-        Wire::checkMap($this->meta, "an issue's metadata");
     }
 
     /**

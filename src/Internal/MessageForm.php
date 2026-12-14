@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Raoh\Internal;
 
 use Raoh\Internal\Number\Floats;
+use Raoh\Present;
 
 /**
  * How a metadata value is written into a message (the message forms of the specification's
@@ -23,7 +24,20 @@ final class MessageForm
     {
     }
 
-    public static function of(mixed $v): ?string
+    /**
+     * The message form of a value of metadata a caller gave, which is first kept as
+     * {@see Arguments::held()} keeps a value: one that holds itself is refused, with an
+     * \InvalidArgumentException naming it as `$what`, rather than being walked without end.
+     */
+    public static function of(mixed $v, string $what): ?string
+    {
+        if (is_array($v) || $v instanceof Present) {
+            $v = Arguments::held($v, $what);
+        }
+        return self::form($v);
+    }
+
+    private static function form(mixed $v): ?string
     {
         return match (true) {
             is_string($v) => $v,
@@ -44,7 +58,7 @@ final class MessageForm
     {
         $forms = [];
         foreach ($elements as $e) {
-            $form = self::of($e);
+            $form = self::form($e);
             if ($form === null) {
                 return null;
             }

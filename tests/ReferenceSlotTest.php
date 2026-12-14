@@ -6,6 +6,7 @@ namespace Raoh\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Raoh\Builtin\ListDecoder;
 use Raoh\Combinator\Combiner;
 use Raoh\Decoders as D;
 use Raoh\Err;
@@ -17,6 +18,7 @@ use Raoh\Present;
 use Raoh\Result;
 
 use function Raoh\Boundary\Array_\Encode\int_;
+use function Raoh\Boundary\Array_\Encode\list_;
 use function Raoh\Boundary\Array_\Encode\with_default;
 
 /**
@@ -134,7 +136,7 @@ class ReferenceSlotTest extends TestCase
     /**
      * @return iterable<string, array{\Closure(mixed): mixed, string}>
      */
-    public static function placesThatKeepAValue(): iterable
+    public static function placesThatTakeAValue(): iterable
     {
         yield 'withDefault' => [static fn (mixed $v): mixed => D::withDefault(D::int_(), $v), 'the default value'];
         yield 'recover' => [static fn (mixed $v): mixed => D::recover(D::int_(), $v), 'the fallback'];
@@ -142,44 +144,89 @@ class ReferenceSlotTest extends TestCase
         yield 'contains' => [static fn (mixed $v): mixed => D::list_(D::int_())->contains($v), 'the element'];
         yield 'containsAll' => [static fn (mixed $v): mixed => D::list_(D::int_())->containsAll([$v]), 'the elements'];
         yield 'with_default' => [static fn (mixed $v): mixed => with_default(int_(), $v), 'the default value'];
+        // These read the metadata to make a message before, or without, an issue keeping it.
+        yield 'derived' => [
+            static fn (mixed $v): mixed => Issue::derived(Path::root(), 'missing_element', ['expected' => $v]),
+            'the metadata expected',
+        ];
+        yield 'format' => [
+            static fn (mixed $v): mixed => Messages::english()->format('missing_element', 'missing_element', ['expected' => $v]),
+            'the metadata expected',
+        ];
+        yield 'a resolver' => [
+            static fn (mixed $v): mixed => (Messages::english())('missing_element', ['expected' => $v]),
+            'the metadata expected',
+        ];
     }
 
     /**
-     * @param \Closure(mixed): mixed $keep
+     * @param \Closure(mixed): mixed $take
      */
-    #[DataProvider('placesThatKeepAValue')]
-    public function testAnArrayThatHoldsItselfIsRefused(\Closure $keep, string $what): void
+    #[DataProvider('placesThatTakeAValue')]
+    public function testAnArrayThatHoldsItselfIsRefused(\Closure $take, string $what): void
     {
         $a = [];
-        $a['self'] = &$a;
+        $a[] = &$a;
         $this->expectExceptionObject(new \InvalidArgumentException("{$what} holds itself"));
-        $keep($a);
+        $take($a);
     }
 
     /**
-     * @param \Closure(mixed): mixed $keep
+     * @param \Closure(mixed): mixed $take
      */
-    #[DataProvider('placesThatKeepAValue')]
-    public function testTwoArraysThatHoldEachOtherAreRefused(\Closure $keep, string $what): void
+    #[DataProvider('placesThatTakeAValue')]
+    public function testTwoArraysThatHoldEachOtherAreRefused(\Closure $take, string $what): void
     {
         $a = [];
-        $b = ['a' => &$a];
-        $a['b'] = &$b;
+        $b = [&$a];
+        $a[] = &$b;
         $this->expectExceptionObject(new \InvalidArgumentException("{$what} holds itself"));
-        $keep(['first' => $a]);
+        $take([$a]);
     }
 
     /**
-     * @param \Closure(mixed): mixed $keep
+     * @param \Closure(mixed): mixed $take
      */
-    #[DataProvider('placesThatKeepAValue')]
-    public function testAPresenceThatHoldsItselfIsRefused(\Closure $keep, string $what): void
+    #[DataProvider('placesThatTakeAValue')]
+    public function testAPresenceThatHoldsItselfIsRefused(\Closure $take, string $what): void
     {
         $slot = null;
         $present = new Present(['in' => &$slot]);
         $slot = $present;
         $this->expectExceptionObject(new \InvalidArgumentException("{$what} holds itself"));
-        $keep($present);
+        $take($present);
+    }
+
+    /**
+     * `unserialize()` makes a presence without its constructor, which can hold itself directly.
+     *
+     * @param \Closure(mixed): mixed $take
+     */
+    #[DataProvider('placesThatTakeAValue')]
+    public function testAPresenceUnserializeMadeHoldingItselfIsRefused(\Closure $take, string $what): void
+    {
+        $present = unserialize('O:12:"Raoh\Present":1:{s:5:"value";r:1;}');
+        self::assertInstanceOf(Present::class, $present);
+        self::assertSame($present, $present->value);
+        $this->expectExceptionObject(new \InvalidArgumentException("{$what} holds itself"));
+        $take($present);
+    }
+
+    public function testAPresenceHeldInTwoPlacesIsKept(): void
+    {
+        $present = new Present(1);
+        $this->assertSame(
+            [$present, [$present]],
+            D::withDefault(D::int_(), [$present, [$present]])->decode(null)->getOrThrow(),
+        );
+    }
+
+    public function testTheEncodersKeepTheDefaultGiven(): void
+    {
+        $x = 1;
+        $encoder = with_default(list_(int_()), [&$x]);
+        $x = 2;
+        $this->assertSame([1], $encoder->encode(null));
     }
 
     /**
@@ -212,11 +259,26 @@ class ReferenceSlotTest extends TestCase
         ], $refusals);
     }
 
-    public function testComparingAValueAMapMadeThatHoldsItselfThrows(): void
+    /**
+     * @return iterable<string, array{\Closure(ListDecoder<mixed>): ListDecoder<mixed>}>
+     */
+    public static function operationsThatCompareElements(): iterable
+    {
+        yield 'unique' => [static fn (ListDecoder $d): ListDecoder => $d->unique()];
+        yield 'toSet' => [static fn (ListDecoder $d): ListDecoder => $d->toSet()];
+        yield 'contains' => [static fn (ListDecoder $d): ListDecoder => $d->contains(1)];
+        yield 'containsAll' => [static fn (ListDecoder $d): ListDecoder => $d->containsAll([1])];
+    }
+
+    /**
+     * @param \Closure(ListDecoder<mixed>): ListDecoder<mixed> $compare
+     */
+    #[DataProvider('operationsThatCompareElements')]
+    public function testComparingAnElementAMapMadeThatHoldsItselfThrows(\Closure $compare): void
     {
         $a = [];
-        $a['self'] = &$a;
-        $dec = D::list_(D::int_()->map(static fn (int $i): mixed => $a))->unique();
+        $a[] = &$a;
+        $dec = $compare(D::list_(D::int_()->map(static fn (int $i): mixed => $a)));
         $this->expectExceptionObject(new \LogicException('a value compared holds itself'));
         $dec->decode([1, 2]);
     }

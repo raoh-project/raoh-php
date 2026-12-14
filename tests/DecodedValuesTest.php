@@ -41,7 +41,7 @@ class DecodedValuesTest extends TestCase
         [$decoder] = SuiteForms::binder()->decoder($form);
         $r = $decoder->decode($input);
         if ($r instanceof Ok) {
-            Wire::check($r->value, "what {$id} gave");
+            Wire::kept($r->value, "what {$id} gave");
         }
         $this->addToAssertionCount(1);
     }
