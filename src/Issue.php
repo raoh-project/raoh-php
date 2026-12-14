@@ -19,12 +19,17 @@ final readonly class Issue
      */
     public readonly Path $path;
 
+    /** @var array<array-key, mixed> */
+    public readonly array $meta;
+
     /**
      * An issue holds what a client writes as JSON, so its code, message key, message and metadata
      * are refused here when they are not: a string that is not UTF-8, metadata that is not a map
      * from names or holds a value {@see Wire} does not write, and a message key that does not
      * refine its code (it is the code, or the code, a
-     * dot and more, as the specification's issues.md says).
+     * dot and more, as the specification's issues.md says). The metadata is kept and checked as
+     * {@see Arguments::held()} keeps it, with no reference in it, so assigning through a reference
+     * in the given array cannot change it later; metadata that holds itself is refused.
      *
      * @param array<array-key, mixed> $meta
      * @throws \InvalidArgumentException
@@ -33,18 +38,20 @@ final readonly class Issue
         Path $path,
         public readonly string $code,
         public readonly string $message,
-        public readonly array $meta = [],
+        array $meta = [],
         public readonly bool $customMessage = false,
         ?string $messageKey = null,
     ) {
         $this->path = $path->located();
+        // The metadata first: a message derived from it holds what it holds, and is refused for
+        // what the metadata is.
+        $this->meta = Wire::keptMap($meta, "an issue's metadata");
         Arguments::text($code, "an issue's code");
         Arguments::text($message, "an issue's message");
         $this->messageKey = Arguments::text($messageKey ?? $code, "an issue's message key");
         if ($this->messageKey !== $code && !str_starts_with($this->messageKey, $code . '.')) {
             throw new \InvalidArgumentException("the message key {$this->messageKey} does not refine the code {$code}");
         }
-        Wire::checkMap($meta, "an issue's metadata");
     }
 
     /**

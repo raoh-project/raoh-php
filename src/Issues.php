@@ -23,12 +23,16 @@ final class Issues
      */
     public static function of(array $items): self
     {
+        // Each issue is copied into a new list as it is checked, so a reference in the given array
+        // changes nothing kept.
+        $kept = [];
         foreach ($items as $item) {
             if (!$item instanceof Issue) {
                 throw new \InvalidArgumentException('issues hold Issue values, not ' . get_debug_type($item));
             }
+            $kept[] = $item;
         }
-        return new self(array_values($items));
+        return new self($kept);
     }
 
     public function add(Issue $issue): self

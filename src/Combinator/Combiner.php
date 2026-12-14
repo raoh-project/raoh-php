@@ -20,16 +20,24 @@ use Raoh\Result;
  */
 final class Combiner
 {
+    /** @var list<Decoder<mixed, mixed>> */
+    private readonly array $decoders;
+
     /**
      * @param list<Decoder<mixed, mixed>> $decoders
      */
-    public function __construct(private readonly array $decoders)
+    public function __construct(array $decoders)
     {
+        // Each decoder is copied into a new array as it is checked, so a reference in the given
+        // array changes nothing kept.
+        $kept = [];
         foreach ($decoders as $decoder) {
             if (!$decoder instanceof Decoder) {
                 throw new \InvalidArgumentException('combine takes decoders, not ' . get_debug_type($decoder));
             }
+            $kept[] = $decoder;
         }
+        $this->decoders = $kept;
     }
 
     /**

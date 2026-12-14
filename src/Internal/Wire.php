@@ -55,9 +55,35 @@ final class Wire
     }
 
     /**
+     * The value as an issue keeps it: kept as {@see Arguments::held()} keeps a value, which
+     * refuses one that holds itself, and then refused, with an \InvalidArgumentException, where
+     * metadata cannot hold it. The walk that checks it is over the value kept, so it ends.
+     */
+    public static function kept(mixed $v, string $what): mixed
+    {
+        $v = Arguments::held($v, $what);
+        self::check($v, $what);
+        return $v;
+    }
+
+    /**
+     * An array as an issue keeps it as its metadata, as {@see kept()} keeps a value and refused as
+     * {@see checkMap()} says.
+     *
+     * @param array<array-key, mixed> $map
+     * @return array<array-key, mixed>
+     */
+    public static function keptMap(array $map, string $what): array
+    {
+        $map = Arguments::held($map, $what);
+        self::checkMap($map, $what);
+        return $map;
+    }
+
+    /**
      * Refuses, with an \InvalidArgumentException, a value metadata cannot hold.
      */
-    public static function check(mixed $v, string $what): void
+    private static function check(mixed $v, string $what): void
     {
         $kind = self::kind($v);
         if ($kind === null) {
@@ -85,7 +111,7 @@ final class Wire
      *
      * @param array<array-key, mixed> $map
      */
-    public static function checkMap(array $map, string $what): void
+    private static function checkMap(array $map, string $what): void
     {
         if ($map !== [] && array_is_list($map)) {
             throw new \InvalidArgumentException("{$what} is a list; it has to name its values");
@@ -101,18 +127,28 @@ final class Wire
      * what it is in PHP's words (`App\Tag`, `resource (stream)`), as a decoder names the kind of
      * an input outside the model. An operation that puts a value it decoded into an issue, such as
      * the duplicates `unique()` lists, puts it through this: what a function given to `map()` made
-     * is the application's, and no rule of this library says it can be written.
+     * is the application's, and no rule of this library says it can be written. So it is first
+     * kept as {@see Arguments::held()} keeps a value, and one that holds itself throws a
+     * \LogicException rather than being walked without end.
      */
     public static function describe(mixed $v): mixed
     {
+        if (is_array($v) || $v instanceof Present) {
+            $v = Arguments::held($v, 'a value described', \LogicException::class);
+        }
+        return self::described($v);
+    }
+
+    private static function described(mixed $v): mixed
+    {
         if ($v instanceof Present) {
-            return new Present(self::describe($v->value));
+            return new Present(self::described($v->value));
         }
         if (is_array($v)) {
             // Each element as metadata holds it; names that are not text are no names a map has.
             return InputModel::members($v) === null && !array_is_list($v)
                 ? InputModel::actual($v)
-                : array_map(self::describe(...), $v);
+                : array_map(self::described(...), $v);
         }
         return self::kind($v) === null ? InputModel::actual($v) : $v;
     }
@@ -121,6 +157,9 @@ final class Wire
      * The value as json_encode writes it the way the specification observes it: a decimal and a
      * temporal value as their text, a float JSON cannot carry (-0, NaN, ±Infinity) as a tag such as
      * `{"float": "-0"}`, and the issues `one_of_failed` lists as issues are written.
+     *
+     * It is given only a value of an issue's metadata, which the issue's constructor kept through
+     * {@see keptMap()}, so it walks no value that holds itself.
      */
     public static function of(mixed $v): mixed
     {

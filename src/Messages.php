@@ -63,11 +63,14 @@ final class Messages
      */
     public function with(array $templates): self
     {
+        // Each template is copied into a new array as it is checked, so a reference in the given
+        // array changes nothing kept.
+        $kept = [];
         foreach ($templates as $key => $template) {
             Arguments::text((string) $key, 'a message key');
-            Arguments::text($template, "the template of {$key}");
+            $kept[$key] = Arguments::text($template, "the template of {$key}");
         }
-        return new self([...$this->templates, ...$templates]);
+        return new self([...$this->templates, ...$kept]);
     }
 
     /**
@@ -79,7 +82,9 @@ final class Messages
     }
 
     /**
-     * The message for an issue of that key and code, or null when neither has a template.
+     * The message for an issue of that key and code, or null when neither has a template. A value
+     * of the metadata a placeholder names that holds itself is refused with an
+     * \InvalidArgumentException.
      *
      * @param array<array-key, mixed> $meta
      */
@@ -95,7 +100,7 @@ final class Messages
                 if (!array_key_exists($m[1], $meta)) {
                     return $m[0];
                 }
-                return MessageForm::of($meta[$m[1]]) ?? $m[0];
+                return MessageForm::of($meta[$m[1]], "the metadata {$m[1]}") ?? $m[0];
             },
             $template,
         ) ?? $template;
