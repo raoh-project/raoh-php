@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Raoh\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Raoh\Combinator\Combiner;
 use Raoh\Decoders as D;
@@ -14,6 +15,9 @@ use Raoh\Messages;
 use Raoh\Path;
 use Raoh\Present;
 use Raoh\Result;
+
+use function Raoh\Boundary\Array_\Encode\int_;
+use function Raoh\Boundary\Array_\Encode\with_default;
 
 /**
  * A PHP array can hold a reference, which a copy of the array shares. What the library keeps from
@@ -95,6 +99,126 @@ class ReferenceSlotTest extends TestCase
         $dec = D::recover(D::list_(D::int_()), [&$x]);
         $x = 2;
         $this->assertSame([1], $dec->decode('not a list')->getOrThrow());
+    }
+
+    public function testAssigningToADefaultADecodeGaveChangesNotTheNextDecode(): void
+    {
+        $x = 1;
+        $dec = D::withDefault(D::list_(D::int_()), [&$x]);
+        $given = $dec->decode(null)->getOrThrow();
+        $given[0] = 2;
+        $this->assertSame([1], $dec->decode(null)->getOrThrow());
+    }
+
+    public function testTwoSlotsThatReferToOneValueAreKeptAsTwoCopies(): void
+    {
+        $x = [1];
+        $dec = D::withDefault(D::list_(D::list_(D::int_())), [&$x, ['nested' => &$x]]);
+        $x = [2];
+        $this->assertSame([[1], ['nested' => [1]]], $dec->decode(null)->getOrThrow());
+    }
+
+    public function testAValueWithoutAReferenceIsKeptAsItIs(): void
+    {
+        $list = [1, 2];
+        unset($list[1]);
+        $kept = D::withDefault(D::list_(D::int_()), $list)->decode(null)->getOrThrow();
+        $kept[] = 3;
+        $this->assertSame([0 => 1, 2 => 3], $kept);
+
+        $present = new Present(['a' => [1]]);
+        $this->assertSame($present, D::withDefault(D::int_(), $present)->decode(null)->getOrThrow());
+        $this->assertSame($present, D::recover(D::int_(), $present)->decode('x')->getOrThrow());
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(mixed): mixed, string}>
+     */
+    public static function placesThatKeepAValue(): iterable
+    {
+        yield 'withDefault' => [static fn (mixed $v): mixed => D::withDefault(D::int_(), $v), 'the default value'];
+        yield 'recover' => [static fn (mixed $v): mixed => D::recover(D::int_(), $v), 'the fallback'];
+        yield 'metadata' => [static fn (mixed $v): mixed => Issue::of(Path::root(), 'c', 'm', ['a' => $v]), "an issue's metadata"];
+        yield 'contains' => [static fn (mixed $v): mixed => D::list_(D::int_())->contains($v), 'the element'];
+        yield 'containsAll' => [static fn (mixed $v): mixed => D::list_(D::int_())->containsAll([$v]), 'the elements'];
+        yield 'with_default' => [static fn (mixed $v): mixed => with_default(int_(), $v), 'the default value'];
+    }
+
+    /**
+     * @param \Closure(mixed): mixed $keep
+     */
+    #[DataProvider('placesThatKeepAValue')]
+    public function testAnArrayThatHoldsItselfIsRefused(\Closure $keep, string $what): void
+    {
+        $a = [];
+        $a['self'] = &$a;
+        $this->expectExceptionObject(new \InvalidArgumentException("{$what} holds itself"));
+        $keep($a);
+    }
+
+    /**
+     * @param \Closure(mixed): mixed $keep
+     */
+    #[DataProvider('placesThatKeepAValue')]
+    public function testTwoArraysThatHoldEachOtherAreRefused(\Closure $keep, string $what): void
+    {
+        $a = [];
+        $b = ['a' => &$a];
+        $a['b'] = &$b;
+        $this->expectExceptionObject(new \InvalidArgumentException("{$what} holds itself"));
+        $keep(['first' => $a]);
+    }
+
+    /**
+     * @param \Closure(mixed): mixed $keep
+     */
+    #[DataProvider('placesThatKeepAValue')]
+    public function testAPresenceThatHoldsItselfIsRefused(\Closure $keep, string $what): void
+    {
+        $slot = null;
+        $present = new Present(['in' => &$slot]);
+        $slot = $present;
+        $this->expectExceptionObject(new \InvalidArgumentException("{$what} holds itself"));
+        $keep($present);
+    }
+
+    /**
+     * A list of decoders, issues or templates refuses what is not one by its kind, as it did
+     * before anything in it was looked into.
+     */
+    public function testAListOfDecodersIssuesOrTemplatesRefusesAnArrayThatHoldsItselfByItsKind(): void
+    {
+        $a = [];
+        $a['self'] = &$a;
+        $refusals = [];
+        foreach ([
+            static fn (): mixed => new Combiner([$a]),
+            static fn (): mixed => Issues::of([$a]),
+            static fn (): mixed => Messages::english()->with(['k' => $a]),
+            static fn (): mixed => D::discriminate('k', ['a' => $a]),
+        ] as $make) {
+            try {
+                $make();
+                $refusals[] = 'nothing';
+            } catch (\InvalidArgumentException $e) {
+                $refusals[] = $e->getMessage();
+            }
+        }
+        $this->assertSame([
+            'combine takes decoders, not array',
+            'issues hold Issue values, not array',
+            'the template of k is a string, not array',
+            'discriminate: the variant a is not a decoder',
+        ], $refusals);
+    }
+
+    public function testComparingAValueAMapMadeThatHoldsItselfThrows(): void
+    {
+        $a = [];
+        $a['self'] = &$a;
+        $dec = D::list_(D::int_()->map(static fn (int $i): mixed => $a))->unique();
+        $this->expectExceptionObject(new \LogicException('a value compared holds itself'));
+        $dec->decode([1, 2]);
     }
 
     /**

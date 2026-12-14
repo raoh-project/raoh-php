@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Raoh;
 
-use Raoh\Internal\Arguments;
-
 final class Issues
 {
     /**
@@ -25,13 +23,16 @@ final class Issues
      */
     public static function of(array $items): self
     {
-        $items = Arguments::held(array_values($items));
+        // Each issue is copied into a new list as it is checked, so a reference in the given array
+        // changes nothing kept.
+        $kept = [];
         foreach ($items as $item) {
             if (!$item instanceof Issue) {
                 throw new \InvalidArgumentException('issues hold Issue values, not ' . get_debug_type($item));
             }
+            $kept[] = $item;
         }
-        return new self($items);
+        return new self($kept);
     }
 
     public function add(Issue $issue): self

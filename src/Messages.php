@@ -63,12 +63,14 @@ final class Messages
      */
     public function with(array $templates): self
     {
-        $templates = Arguments::held($templates);
+        // Each template is copied into a new array as it is checked, so a reference in the given
+        // array changes nothing kept.
+        $kept = [];
         foreach ($templates as $key => $template) {
             Arguments::text((string) $key, 'a message key');
-            Arguments::text($template, "the template of {$key}");
+            $kept[$key] = Arguments::text($template, "the template of {$key}");
         }
-        return new self([...$this->templates, ...$templates]);
+        return new self([...$this->templates, ...$kept]);
     }
 
     /**

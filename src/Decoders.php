@@ -275,10 +275,12 @@ final class Decoders
      * The default for a null or absent input; anything else goes to the decoder, whose failures
      * are given as they are.
      *
-     * The default is the value itself, with an array in it kept as its slots hold now: a reference
-     * in it does not change the default later. A function is refused: until 0.9 a callable was
-     * called with the issues, and a function kept as the value would be a decoder that silently
-     * gives it.
+     * The default is the value itself, except that a reference in it, in an array or a
+     * {@see Present} it holds, is replaced by the value it refers to now: assigning through the
+     * reference, or to a slot of a default a decode gave, does not change the default later. An
+     * array or a presence without a reference is kept as it is. A default that holds itself, which
+     * only a reference makes, is refused. A function is refused: until 0.9 a callable was called with the issues, and a
+     * function kept as the value would be a decoder that silently gives it.
      *
      * @template T
      * @param Decoder<mixed, T> $dec
@@ -288,7 +290,7 @@ final class Decoders
     public static function withDefault(Decoder $dec, mixed $fallback): Decoder
     {
         self::refuseClosure($fallback, 'withDefault', 'the default value itself');
-        $default = Arguments::held($fallback);
+        $default = Arguments::held($fallback, 'the default value');
         return CallableDecoder::of(
             static fn (mixed $in, ?Path $path = null): Result => Input::isNothing($in)
                 ? Result::ok($default)
@@ -300,8 +302,8 @@ final class Decoders
      * The fallback in place of whatever issues the decoder reports. A stopped run is not issues,
      * and is not replaced.
      *
-     * The fallback is the value itself, with an array in it kept as its slots hold now, as
-     * {@see withDefault()} keeps its default. A function is refused: until 0.9 a callable was
+     * The fallback is the value itself, with a reference in it replaced by the value it refers to
+     * now, as {@see withDefault()} keeps its default; a fallback that holds itself is refused. A function is refused: until 0.9 a callable was
      * called with the issues, which {@see recoverWith()} does now.
      *
      * @template T
@@ -312,7 +314,7 @@ final class Decoders
     public static function recover(Decoder $dec, mixed $fallback): Decoder
     {
         self::refuseClosure($fallback, 'recover', 'recoverWith() for a function of the issues');
-        $fallback = Arguments::held($fallback);
+        $fallback = Arguments::held($fallback, 'the fallback');
         return self::recoverWith($dec, static fn (): mixed => $fallback);
     }
 
@@ -500,13 +502,17 @@ final class Decoders
             throw new \InvalidArgumentException('discriminate takes at least one variant');
         }
         Arguments::text($field, 'the tag field');
-        $variants = Arguments::held($variants);
+        // Each variant is copied into a new array as it is checked, so a reference in the given
+        // array changes nothing kept.
+        $kept = [];
         foreach ($variants as $name => $variant) {
             Arguments::text((string) $name, 'a variant name');
             if (!$variant instanceof Decoder) {
                 throw new \InvalidArgumentException("discriminate: the variant {$name} is not a decoder");
             }
+            $kept[$name] = $variant;
         }
+        $variants = $kept;
         $allowed = array_map('strval', array_keys($variants));
         sort($allowed, SORT_STRING);
         return CallableDecoder::of(static function (mixed $in, ?Path $path = null) use ($field, $tag, $variants, $allowed): Result {

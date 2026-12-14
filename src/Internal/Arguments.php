@@ -26,38 +26,81 @@ final class Arguments
     }
 
     /**
-     * The value as the library keeps it: every array in it, and in a {@see Present} it holds, built
-     * anew from the values its slots hold now. A PHP array can hold a reference (`[&$x]`), which a
-     * copy of the array shares, so a value kept as given would change when the caller assigns to
-     * `$x` afterwards, also after the library checked it. Every array the library keeps from a
-     * caller is this copy, and what it checks is the copy it keeps.
+     * The value as the library keeps it, with no reference in it. A PHP array can hold a reference
+     * (`[&$x]`), which a copy of the array shares, so a value kept as given would change when the
+     * caller assigns to `$x` afterwards, also after the library checked it; and an array a decode
+     * gives back would share the slot, so that assigning to it there changes what the next decode
+     * gives. A value the library keeps from a caller that can hold arrays is this one, and what it
+     * checks is the value it keeps. A list of decoders, issues or templates holds no array the
+     * library looks into, and is copied as it is checked instead.
      *
-     * The copy is of the same type as the value, which is what the template says.
+     * An array that holds a reference, in the value or in an array or a {@see Present} it holds,
+     * is built anew in its order from the values its slots refer to now, and a presence that holds
+     * one is made anew. An array or a presence that holds none is kept as it is: an array keeps the
+     * key `$a[] =` takes next, and a presence is the same object.
+     *
+     * A PHP array holds itself only through a reference, and a presence only through an array, so a
+     * value that holds itself is refused here, with `$refusal`, and every walk the library makes
+     * over what it keeps ends. Two slots that refer to one value without holding each other are
+     * kept as two copies of it.
+     *
+     * The value kept is of the same type as the value, which is what the template says.
      *
      * @template T
      * @param T $value
+     * @param class-string<\Exception> $refusal
      * @return T
      */
-    public static function held(mixed $value): mixed
+    public static function held(mixed $value, string $what, string $refusal = \InvalidArgumentException::class): mixed
     {
-        /** @var T $copy */
-        $copy = self::copied($value);
-        return $copy;
+        $inside = [];
+        $made = false;
+        /** @var T $kept */
+        $kept = self::unreferenced($value, $what, $refusal, $inside, $made);
+        return $kept;
     }
 
-    private static function copied(mixed $value): mixed
+    /**
+     * The value with no reference in it, setting `$made` when that is not the value given.
+     *
+     * @param class-string<\Exception> $refusal
+     * @param array<string, true> $inside the references the walk is in now, by their ids
+     */
+    private static function unreferenced(mixed $value, string $what, string $refusal, array &$inside, bool &$made): mixed
     {
         if ($value instanceof Present) {
-            return new Present(self::copied($value->value));
+            $kept = self::unreferenced($value->value, $what, $refusal, $inside, $made);
+            return $made ? new Present($kept) : $value;
         }
         if (!is_array($value)) {
             return $value;
         }
-        $copy = [];
+        $copy = null;
+        $at = 0;
         foreach ($value as $key => $element) {
-            $copy[$key] = self::copied($element);
+            $reference = \ReflectionReference::fromArrayElement($value, $key)?->getId();
+            if ($reference !== null) {
+                if (isset($inside[$reference])) {
+                    throw new $refusal("{$what} holds itself");
+                }
+                $inside[$reference] = true;
+            }
+            $elementMade = false;
+            $kept = self::unreferenced($element, $what, $refusal, $inside, $elementMade);
+            if ($reference !== null) {
+                unset($inside[$reference]);
+            }
+            if ($copy === null && ($reference !== null || $elementMade)) {
+                // The slots before this one hold no reference, so a slice of them shares none.
+                $copy = array_slice($value, 0, $at, true);
+            }
+            if ($copy !== null) {
+                $copy[$key] = $kept;
+            }
+            $at++;
         }
-        return $copy;
+        $made = $copy !== null;
+        return $copy ?? $value;
     }
 
     /**
