@@ -67,13 +67,13 @@ final class IssuesInALogTest extends TestCase
 
     public function testTheJsonReaderQuotesARepeatedMemberName(): void
     {
-        // a, a double quote, a line feed, b and U+202E, written with JSON's escapes.
-        $name = '"a\"\nb\u' . '202e"';
+        // a, a double quote, a line feed, b, U+202E and a backslash, written with JSON's escapes.
+        $name = '"a\"\nb\u' . '202e\\\\"';
         try {
             Json::parse("{{$name}:1,{$name}:2}");
             $this->fail('the repeated name was read');
         } catch (\JsonException $e) {
-            $this->assertSame('the member name "a\"\nb\u{202e}" is repeated at byte 32', $e->getMessage());
+            $this->assertSame('the member name "a\"\nb\u{202e}\\\\" is repeated at byte 36', $e->getMessage());
         }
     }
 }
