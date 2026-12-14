@@ -79,8 +79,9 @@ final class Text
     /**
      * Text from the input quoted where a message of Raoh's own names it, as the specification's
      * "Issues in a log" says: a double quote, the text written as {@see forLog()} writes it with a
-     * double quote in it written as `\"`, and a double quote. The quotation ends at the first
-     * double quote not written as `\"`.
+     * double quote in it written as `\"`, and a double quote. Read from the opening double quote an
+     * escape or a character at a time, the quotation ends at the first double quote that is not
+     * part of an escape, so `"a\\"` quotes `a\`.
      */
     public static function quotedForLog(string $s): string
     {
