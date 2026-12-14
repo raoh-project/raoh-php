@@ -11,6 +11,7 @@ use Raoh\Err;
 use Raoh\FieldDecoder;
 use Raoh\Issues;
 use Raoh\Ok;
+use Raoh\Internal\Arguments;
 use Raoh\Path;
 use Raoh\Result;
 
@@ -20,16 +21,21 @@ use Raoh\Result;
  */
 final class Combiner
 {
+    /** @var list<Decoder<mixed, mixed>> */
+    private readonly array $decoders;
+
     /**
      * @param list<Decoder<mixed, mixed>> $decoders
      */
-    public function __construct(private readonly array $decoders)
+    public function __construct(array $decoders)
     {
+        $decoders = Arguments::held($decoders);
         foreach ($decoders as $decoder) {
             if (!$decoder instanceof Decoder) {
                 throw new \InvalidArgumentException('combine takes decoders, not ' . get_debug_type($decoder));
             }
         }
+        $this->decoders = $decoders;
     }
 
     /**

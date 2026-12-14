@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A `stdClass` with a property name that is not UTF-8 is named `stdClass with a non-UTF-8 property name` in the `actual` of `type_mismatch`, and no longer `object`, which said a decoder of objects had refused an object
 - An object of a class whose name is not UTF-8, which PHP allows, made a decoder throw where it would refuse it: the class name went into the `actual` of `type_mismatch`, and an issue holds only text. It is named `object of a class with a non-UTF-8 name`
+- An array the library keeps from a caller is copied as its slots hold when it is given, so a reference in it (`[&$x]`) no longer changes what the library holds when the caller assigns to `$x` afterwards. This is an issue's metadata, also inside a `Present` it holds, the issues of `Issues::of()`, the element of `contains()`, the elements of `containsAll()`, the variants of `discriminate()` and `discriminateBy()`, the decoders of a `Combiner`, the templates of `Messages::with()`, and the value of `withDefault()` and `recover()`. Such an assignment could put a value an issue cannot hold into metadata that had been checked, make a decoder throw where it was to give an issue, or call what was no longer a decoder
 - `enumOf()` of an enum with a case name or a string value that is not UTF-8 is refused where it is made, as a list of symbols that is not text is; it was taken, and every input it did not match made the decoder throw, since an issue lists the symbols
 
 ## [0.9.0] - 2026-10-06

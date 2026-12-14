@@ -275,8 +275,10 @@ final class Decoders
      * The default for a null or absent input; anything else goes to the decoder, whose failures
      * are given as they are.
      *
-     * The default is the value itself. A function is refused: until 0.9 a callable was called with
-     * the issues, and a function kept as the value would be a decoder that silently gives it.
+     * The default is the value itself, with an array in it kept as its slots hold now: a reference
+     * in it does not change the default later. A function is refused: until 0.9 a callable was
+     * called with the issues, and a function kept as the value would be a decoder that silently
+     * gives it.
      *
      * @template T
      * @param Decoder<mixed, T> $dec
@@ -286,7 +288,7 @@ final class Decoders
     public static function withDefault(Decoder $dec, mixed $fallback): Decoder
     {
         self::refuseClosure($fallback, 'withDefault', 'the default value itself');
-        $default = $fallback;
+        $default = Arguments::held($fallback);
         return CallableDecoder::of(
             static fn (mixed $in, ?Path $path = null): Result => Input::isNothing($in)
                 ? Result::ok($default)
@@ -298,8 +300,9 @@ final class Decoders
      * The fallback in place of whatever issues the decoder reports. A stopped run is not issues,
      * and is not replaced.
      *
-     * The fallback is the value itself. A function is refused: until 0.9 a callable was called with
-     * the issues, which {@see recoverWith()} does now.
+     * The fallback is the value itself, with an array in it kept as its slots hold now, as
+     * {@see withDefault()} keeps its default. A function is refused: until 0.9 a callable was
+     * called with the issues, which {@see recoverWith()} does now.
      *
      * @template T
      * @param Decoder<mixed, T> $dec
@@ -309,6 +312,7 @@ final class Decoders
     public static function recover(Decoder $dec, mixed $fallback): Decoder
     {
         self::refuseClosure($fallback, 'recover', 'recoverWith() for a function of the issues');
+        $fallback = Arguments::held($fallback);
         return self::recoverWith($dec, static fn (): mixed => $fallback);
     }
 
@@ -496,6 +500,7 @@ final class Decoders
             throw new \InvalidArgumentException('discriminate takes at least one variant');
         }
         Arguments::text($field, 'the tag field');
+        $variants = Arguments::held($variants);
         foreach ($variants as $name => $variant) {
             Arguments::text((string) $name, 'a variant name');
             if (!$variant instanceof Decoder) {

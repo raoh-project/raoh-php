@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Raoh\Internal;
 
 use Raoh\Notation199x\ScalarValues;
+use Raoh\Present;
 
 /**
  * Reads what a caller gives the library: the arguments of a decoder, and the parts of an issue,
@@ -22,6 +23,41 @@ final class Arguments
 {
     private function __construct()
     {
+    }
+
+    /**
+     * The value as the library keeps it: every array in it, and in a {@see Present} it holds, built
+     * anew from the values its slots hold now. A PHP array can hold a reference (`[&$x]`), which a
+     * copy of the array shares, so a value kept as given would change when the caller assigns to
+     * `$x` afterwards, also after the library checked it. Every array the library keeps from a
+     * caller is this copy, and what it checks is the copy it keeps.
+     *
+     * The copy is of the same type as the value, which is what the template says.
+     *
+     * @template T
+     * @param T $value
+     * @return T
+     */
+    public static function held(mixed $value): mixed
+    {
+        /** @var T $copy */
+        $copy = self::copied($value);
+        return $copy;
+    }
+
+    private static function copied(mixed $value): mixed
+    {
+        if ($value instanceof Present) {
+            return new Present(self::copied($value->value));
+        }
+        if (!is_array($value)) {
+            return $value;
+        }
+        $copy = [];
+        foreach ($value as $key => $element) {
+            $copy[$key] = self::copied($element);
+        }
+        return $copy;
     }
 
     /**

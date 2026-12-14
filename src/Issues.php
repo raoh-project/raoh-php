@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Raoh;
 
+use Raoh\Internal\Arguments;
+
 final class Issues
 {
     /**
@@ -23,12 +25,13 @@ final class Issues
      */
     public static function of(array $items): self
     {
+        $items = Arguments::held(array_values($items));
         foreach ($items as $item) {
             if (!$item instanceof Issue) {
                 throw new \InvalidArgumentException('issues hold Issue values, not ' . get_debug_type($item));
             }
         }
-        return new self(array_values($items));
+        return new self($items);
     }
 
     public function add(Issue $issue): self

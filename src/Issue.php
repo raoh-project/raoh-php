@@ -19,12 +19,16 @@ final readonly class Issue
      */
     public readonly Path $path;
 
+    /** @var array<array-key, mixed> */
+    public readonly array $meta;
+
     /**
      * An issue holds what a client writes as JSON, so its code, message key, message and metadata
      * are refused here when they are not: a string that is not UTF-8, metadata that is not a map
      * from names or holds a value {@see Wire} does not write, and a message key that does not
      * refine its code (it is the code, or the code, a
-     * dot and more, as the specification's issues.md says).
+     * dot and more, as the specification's issues.md says). The metadata is checked and kept as
+     * {@see Arguments::held()} copies it, so a reference in the given array cannot change it later.
      *
      * @param array<array-key, mixed> $meta
      * @throws \InvalidArgumentException
@@ -33,7 +37,7 @@ final readonly class Issue
         Path $path,
         public readonly string $code,
         public readonly string $message,
-        public readonly array $meta = [],
+        array $meta = [],
         public readonly bool $customMessage = false,
         ?string $messageKey = null,
     ) {
@@ -44,7 +48,8 @@ final readonly class Issue
         if ($this->messageKey !== $code && !str_starts_with($this->messageKey, $code . '.')) {
             throw new \InvalidArgumentException("the message key {$this->messageKey} does not refine the code {$code}");
         }
-        Wire::checkMap($meta, "an issue's metadata");
+        $this->meta = Arguments::held($meta);
+        Wire::checkMap($this->meta, "an issue's metadata");
     }
 
     /**

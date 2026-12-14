@@ -63,6 +63,7 @@ final class Messages
      */
     public function with(array $templates): self
     {
+        $templates = Arguments::held($templates);
         foreach ($templates as $key => $template) {
             Arguments::text((string) $key, 'a message key');
             Arguments::text($template, "the template of {$key}");
