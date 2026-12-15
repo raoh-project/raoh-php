@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-15
+
 ### Added
 
 - `Issues::concat(Issues ...$lists)`: the issues of each list, in order, made in one step. `add()` and `merge()` copy every issue the list holds, so a list grown by them one at a time takes time in the square of its length
