@@ -228,7 +228,7 @@ abstract readonly class Result implements \Serializable
     public static function traverse(array $items, callable $f, ?Path $basePath = null): Result
     {
         $basePath ??= Path::root();
-        $accumulated = Issues::empty();
+        $failed = [];
         $values = [];
         foreach ($items as $i => $item) {
             $itemPath = $basePath->append((string) $i);
@@ -237,11 +237,11 @@ abstract readonly class Result implements \Serializable
                 $values[] = $r->value;
             } else {
                 /** @var Err<U> $r */
-                $accumulated = $accumulated->merge($r->issues);
+                $failed[] = $r->issues;
             }
         }
-        return $accumulated->isEmpty()
+        return $failed === []
             ? Result::ok($values)
-            : Result::err($accumulated);
+            : Result::err(Issues::concat(...$failed));
     }
 }

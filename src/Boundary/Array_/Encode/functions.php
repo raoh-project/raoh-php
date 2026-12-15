@@ -107,12 +107,22 @@ function property(string $key, callable $getter, Encoder $enc): PropertyEncoder
 }
 
 /**
+ * An object with one member for each property, in the order given. No two properties may write
+ * the same member: such properties are refused here, with an \InvalidArgumentException.
+ *
  * @template T
  * @param PropertyEncoder<T> ...$props
  * @return Encoder<T, array<string, mixed>>
  */
 function object_(PropertyEncoder ...$props): Encoder
 {
+    $keys = [];
+    foreach ($props as $prop) {
+        if (isset($keys[$prop->key])) {
+            throw new \InvalidArgumentException("object_: two properties have the key {$prop->key}");
+        }
+        $keys[$prop->key] = true;
+    }
     return CallableEncoder::of(function (mixed $value) use ($props): array {
         $result = [];
         foreach ($props as $prop) {

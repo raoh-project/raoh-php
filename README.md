@@ -492,6 +492,8 @@ combine(
 
 `strict($dec, ['name', 'age'])` does the same around any decoder, such as a `discriminate`.
 
+Every decoder given to `strict_object` or to `combine(...)->strict(...)` has to be a field. A flat field, any other decoder, reads the whole input, so the members it reads cannot be told from the unknown ones; it is refused with an `InvalidArgumentException` when the decoder is built.
+
 ### `lazy(...)`
 
 For recursive structures:
@@ -626,7 +628,7 @@ use function Raoh\Boundary\Array_\Encode\{string_, int_, float_, bool_,
 | `nullable($enc)` | Passes `null` through; delegates non-null to `$enc` |
 | `with_default($enc, $default)` | Encodes `$default` when input is `null` |
 | `property($key, $getter, $enc)` | Binds a map key, a getter, and a value encoder |
-| `object_(...$props)` | Domain object → `array<string, mixed>` |
+| `object_(...$props)` | Domain object → `array<string, mixed>`; two properties with one key are refused when it is built |
 | `nested($enc)` | Marks an object encoder as a nested value (intent signal) |
 | `list_($enc)` | Encodes every element of a list |
 

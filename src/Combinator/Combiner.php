@@ -84,8 +84,9 @@ final class Combiner implements \Serializable
     }
 
     /**
-     * Like map(), but also rejects unknown fields in the input array.
-     * Automatically collects known field names from FieldDecoder instances.
+     * Like map(), but also fails with `unknown_field` for every member no field names, as
+     * strictObject does. Every decoder has to be a field that names its member: a flat field
+     * would leave the members it reads unknown, so one is refused here.
      *
      * @param callable $f
      * @return Decoder<mixed, mixed>
@@ -94,9 +95,10 @@ final class Combiner implements \Serializable
     {
         $knownFields = [];
         foreach ($this->decoders as $dec) {
-            if ($dec instanceof FieldDecoder) {
-                $knownFields[] = $dec->fieldName();
+            if (!$dec instanceof FieldDecoder) {
+                throw new \InvalidArgumentException('a strict combine cannot have a flat field');
             }
+            $knownFields[] = $dec->fieldName();
         }
         return Decoders::strict($this->map($f), $knownFields);
     }
@@ -106,7 +108,7 @@ final class Combiner implements \Serializable
      */
     private function runAll(mixed $in, Path $path): array
     {
-        $accumulated = Issues::empty();
+        $failed = [];
         $values = [];
         foreach ($this->decoders as $decoder) {
             $r = $decoder->decode($in, $path);
@@ -114,9 +116,9 @@ final class Combiner implements \Serializable
                 $values[] = $r->value;
             } else {
                 assert($r instanceof Err);
-                $accumulated = $accumulated->merge($r->issues);
+                $failed[] = $r->issues;
             }
         }
-        return [$values, $accumulated];
+        return [$values, Issues::concat(...$failed)];
     }
 }

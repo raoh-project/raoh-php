@@ -137,7 +137,7 @@ final class Decoders implements \Serializable
             if ($members === null) {
                 return Input::mismatch($in, $p, 'object');
             }
-            $issues = Issues::empty();
+            $failed = [];
             $values = [];
             foreach ($members as $name => $v) {
                 $r = $value->decode($v, $p->append((string) $name));
@@ -145,10 +145,10 @@ final class Decoders implements \Serializable
                     $values[$name] = $r->value;
                 } else {
                     assert($r instanceof Err);
-                    $issues = $issues->merge($r->issues);
+                    $failed[] = $r->issues;
                 }
             }
-            return $issues->isEmpty() ? Result::ok($values) : Result::err($issues);
+            return $failed === [] ? Result::ok($values) : Result::err(Issues::concat(...$failed));
         });
     }
 
@@ -245,17 +245,18 @@ final class Decoders implements \Serializable
                     }
                 }
             }
-            $unknown = Issues::empty();
+            $unknown = [];
             foreach (array_keys($members) as $name) {
                 $name = (string) $name;
                 $at = $p->append($name);
                 if (!isset($knownSet[$name]) && !isset($reported[$at->toJsonPointer()])) {
-                    $unknown = $unknown->add(Issue::derived($at, 'unknown_field', ['field' => $name]));
+                    $unknown[] = Issue::derived($at, 'unknown_field', ['field' => $name]);
                 }
             }
-            if ($unknown->isEmpty()) {
+            if ($unknown === []) {
                 return $result;
             }
+            $unknown = Issues::of($unknown);
             return Result::err($result instanceof Err ? $result->issues->merge($unknown) : $unknown);
         });
     }

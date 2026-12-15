@@ -303,6 +303,7 @@ final readonly class Raoh\Issue implements Serializable, Stringable uses Raoh\In
 final class Raoh\Issues implements Serializable, Stringable uses Raoh\Internal\RejectsNativeSerialization
   __toString(): string
   add(Raoh\Issue $issue): Raoh\Issues
+  concat(Raoh\Issues ...$lists): Raoh\Issues static
   empty(): Raoh\Issues static
   flatten(): array {@return array<string, list<string>>}
   format(): array {@return array<string, mixed>}
