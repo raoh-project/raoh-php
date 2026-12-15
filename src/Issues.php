@@ -43,11 +43,14 @@ final class Issues implements \Serializable
      * The issues of each list, in the order the lists are given, made in one step. add() and
      * merge() make a new list holding all the issues each time, so a list grown by them one issue
      * or one list at a time copies what it has at every step, and costs the square of its length;
-     * this copies each issue once.
+     * this copies each issue once. The lists may be passed by name; they are taken in the order
+     * given.
      */
     public static function concat(self ...$lists): self
     {
-        return new self(array_merge(...array_map(static fn (self $l): array => $l->items, $lists)));
+        // Lists passed by name come keyed by their names, and array_merge() takes no named
+        // arguments, so the lists are spread by position.
+        return new self(array_merge(...array_map(static fn (self $l): array => $l->items, array_values($lists))));
     }
 
     /**

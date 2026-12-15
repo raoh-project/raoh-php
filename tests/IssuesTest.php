@@ -31,6 +31,14 @@ class IssuesTest extends TestCase
         $this->assertCount(2, $merged->toArray());
     }
 
+    public function testConcatTakesTheListsNamedAsGivenInOrder(): void
+    {
+        $email = Issue::of(Path::of('email'), 'invalid_format', 'bad email');
+        $age = Issue::of(Path::of('age'), 'too_big', 'too large');
+        $concat = Issues::concat(first: Issues::of([$email]), second: Issues::of([$age]));
+        $this->assertSame([$email, $age], $concat->toArray());
+    }
+
     public function testFlatten(): void
     {
         $issues = Issues::empty()

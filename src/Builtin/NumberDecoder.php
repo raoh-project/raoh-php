@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Raoh\Builtin;
 
 use Raoh\Internal\Arguments;
-use Raoh\Internal\Requires;
 use Raoh\Internal\Values;
 use Raoh\Path;
 use Raoh\Result;
@@ -80,7 +79,9 @@ abstract class NumberDecoder extends BaseDecoder
         $message = Arguments::message($message);
         $min = static::value($min);
         $max = static::value($max);
-        Requires::ordered('range', static::order($min, $max), 'min', 'max');
+        if (static::order($min, $max) > 0) {
+            throw new \InvalidArgumentException('range: min must not be greater than max');
+        }
         return $this->bound(
             static fn (mixed $v): bool => static::order($v, $min) >= 0 && static::order($v, $max) <= 0,
             'out_of_range.range',
@@ -146,9 +147,13 @@ abstract class NumberDecoder extends BaseDecoder
     protected function allowed(array $allowed, ?string $message): static
     {
         $allowed = array_map(static fn (mixed $v): mixed => static::value($v), $allowed);
-        $keys = array_map(Values::key(...), $allowed);
-        Requires::distinct('oneOf', 'allowed', $keys);
-        $keys = array_flip($keys);
+        $keys = [];
+        foreach ($allowed as $a) {
+            $keys[Values::key($a)] = true;
+        }
+        if (count($keys) !== count($allowed)) {
+            throw new \InvalidArgumentException('oneOf: the allowed values are not distinct');
+        }
         usort($allowed, static fn (mixed $a, mixed $b): int => static::order($a, $b));
         return $this->check(
             static fn (mixed $v): bool => isset($keys[Values::key($v)]),
@@ -163,7 +168,9 @@ abstract class NumberDecoder extends BaseDecoder
      */
     protected function multiple(int $divisor, ?string $message): static
     {
-        Requires::nonzero('multipleOf', 'divisor', $divisor === 0);
+        if ($divisor === 0) {
+            throw new \InvalidArgumentException('multipleOf: the divisor must not be zero');
+        }
         return $this->check(
             static fn (mixed $v): bool => $v % $divisor === 0,
             'not_multiple_of',

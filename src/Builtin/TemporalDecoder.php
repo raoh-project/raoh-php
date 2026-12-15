@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Raoh\Builtin;
 
 use Raoh\Internal\Arguments;
-use Raoh\Internal\Requires;
 use Raoh\Path;
 use Raoh\Result;
 use Raoh\Value\Temporal\Instant;
@@ -87,7 +86,9 @@ final class TemporalDecoder extends BaseDecoder
         $message = Arguments::message($message);
         $from = $this->bound($from);
         $to = $this->bound($to);
-        Requires::ordered('between', self::compare($from, $to), 'from', 'to');
+        if (self::compare($from, $to) > 0) {
+            throw new \InvalidArgumentException('between: from must not be after to');
+        }
         return $this->compared(
             static fn (object $v): bool => self::compare($v, $from) >= 0 && self::compare($v, $to) <= 0,
             'out_of_range.between',

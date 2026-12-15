@@ -6,7 +6,6 @@ namespace Raoh\Builtin;
 
 use Raoh\Internal\Wire;
 use Raoh\Internal\Arguments;
-use Raoh\Internal\Requires;
 use Raoh\Internal\Values;
 use Raoh\Path;
 use Raoh\Result;
@@ -101,7 +100,9 @@ final class ListDecoder extends BaseDecoder
     public function containsAll(array $elements, ?string $message = null): static
     {
         $message = Arguments::message($message);
-        Requires::nonempty('containsAll', 'elements', $elements);
+        if ($elements === []) {
+            throw new \InvalidArgumentException('containsAll: the elements must not be empty');
+        }
         $elements = Wire::kept($elements, 'the elements');
         $keys = array_map(Values::key(...), $elements);
         return $this->then(static function (array $v, Path $p) use ($elements, $keys, $message): Result {
