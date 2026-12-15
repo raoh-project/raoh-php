@@ -28,8 +28,8 @@ enum CaseFoldingTwins
  * cannot tell whether raoh-php builds such a decoder.
  *
  * Each condition of each form, on each receiver as the catalogue writes it, has a probe: every
- * builder of the form refuses an argument that breaks it, with an \InvalidArgumentException that
- * says `<form> requires <check>`, and builds one that meets it, at its edge where it has one. A
+ * builder of the form refuses an argument that breaks it, with an \InvalidArgumentException whose
+ * message is the one that builder gives, and builds one that meets it, at its edge where it has one. A
  * probe builds and never decodes, so a check that waited for a value would fail it. The
  * conditions of the catalogue and those the probes cover are the same, so a condition the
  * specification adds, moves to another receiver or drops fails until a probe follows it.
@@ -39,21 +39,22 @@ class RequiresTest extends TestCase
     /**
      * The probes, each keyed by its contract: the feature, the receiver as the catalogue writes it
      * (none for a constructor or an encoder), the check and the arguments it is on. Each gives the
-     * builders that break the condition and those that meet it.
+     * builders that break the condition, each with the message it refuses them with, and those
+     * that meet it.
      *
-     * @return array<string, array{breaks: list<\Closure(): mixed>, meets: list<\Closure(): mixed>}>
+     * @return array<string, array{breaks: list<array{\Closure(): mixed, string}>, meets: list<\Closure(): mixed>}>
      */
     private static function probes(): array
     {
         $ordered = static fn (string $kind, \Closure $d, array $breaks, array $meets): array => [
             "operation.{$kind}.range|{$kind}|ordered|min,max" => [
-                'breaks' => [static fn () => $d()->range(...$breaks)],
+                'breaks' => [[static fn () => $d()->range(...$breaks), 'range: min must not be greater than max']],
                 'meets' => [static fn () => $d()->range(...$meets)],
             ],
         ];
         $between = static fn (string $kind, string $d, array $breaks, array $meets): array => [
             "operation.{$kind}.between|{$kind}|ordered|from,to" => [
-                'breaks' => [static fn () => D::string_()->{$d}()->between(...$breaks)],
+                'breaks' => [[static fn () => D::string_()->{$d}()->between(...$breaks), 'between: from must not be after to']],
                 'meets' => [static fn () => D::string_()->{$d}()->between(...$meets)],
             ],
         ];
@@ -78,54 +79,54 @@ class RequiresTest extends TestCase
             // Distinct as the value model compares: +0 and -0 differ, NaN is NaN, and strings
             // differ in case.
             'operation.int32.oneOf|int32|distinct|allowed' => [
-                'breaks' => [static fn () => D::int_()->oneOf([1, 2, 1])],
+                'breaks' => [[static fn () => D::int_()->oneOf([1, 2, 1]), 'oneOf: the allowed values are not distinct']],
                 'meets' => [static fn () => D::int_()->oneOf([1, 2])],
             ],
             'operation.int64.oneOf|int64|distinct|allowed' => [
-                'breaks' => [static fn () => D::long()->oneOf([PHP_INT_MAX, PHP_INT_MAX])],
+                'breaks' => [[static fn () => D::long()->oneOf([PHP_INT_MAX, PHP_INT_MAX]), 'oneOf: the allowed values are not distinct']],
                 'meets' => [static fn () => D::long()->oneOf([PHP_INT_MAX, PHP_INT_MAX - 1])],
             ],
             'operation.float32.oneOf|float32|distinct|allowed' => [
-                'breaks' => [static fn () => D::float_()->oneOf([NAN, NAN])],
+                'breaks' => [[static fn () => D::float_()->oneOf([NAN, NAN]), 'oneOf: the allowed values are not distinct']],
                 'meets' => [static fn () => D::float_()->oneOf([0.0, -0.0, NAN])],
             ],
             'operation.float64.oneOf|float64|distinct|allowed' => [
-                'breaks' => [static fn () => D::double()->oneOf([NAN, NAN])],
+                'breaks' => [[static fn () => D::double()->oneOf([NAN, NAN]), 'oneOf: the allowed values are not distinct']],
                 'meets' => [static fn () => D::double()->oneOf([0.0, -0.0, NAN])],
             ],
             'operation.string.oneOf|string|distinct|allowed' => [
-                'breaks' => [static fn () => D::string_()->oneOf(['a', 'b', 'a'])],
+                'breaks' => [[static fn () => D::string_()->oneOf(['a', 'b', 'a']), 'oneOf: the allowed strings are not distinct']],
                 'meets' => [static fn () => D::string_()->oneOf(['a', 'A'])],
             ],
 
             'operation.int32.multipleOf|int32|nonzero|divisor' => [
-                'breaks' => [static fn () => D::int_()->multipleOf(0)],
+                'breaks' => [[static fn () => D::int_()->multipleOf(0), 'multipleOf: the divisor must not be zero']],
                 'meets' => [static fn () => D::int_()->multipleOf(-1)],
             ],
             'operation.int64.multipleOf|int64|nonzero|divisor' => [
-                'breaks' => [static fn () => D::long()->multipleOf(0)],
+                'breaks' => [[static fn () => D::long()->multipleOf(0), 'multipleOf: the divisor must not be zero']],
                 'meets' => [static fn () => D::long()->multipleOf(1)],
             ],
             'operation.decimal.multipleOf|decimal|nonzero|divisor' => [
-                'breaks' => [static fn () => D::decimal()->multipleOf('0.00')],
+                'breaks' => [[static fn () => D::decimal()->multipleOf('0.00'), 'multipleOf: the divisor must not be zero']],
                 'meets' => [static fn () => D::decimal()->multipleOf('0.01')],
             ],
 
             'operation.list.containsAll|list<E>|nonempty|elements' => [
-                'breaks' => [static fn () => D::list_(D::int_())->containsAll([])],
+                'breaks' => [[static fn () => D::list_(D::int_())->containsAll([]), 'containsAll: the elements must not be empty']],
                 'meets' => [static fn () => D::list_(D::int_())->containsAll([1])],
             ],
 
             'operation.string.pattern|string|pattern|regex' => [
-                'breaks' => [static fn () => D::string_()->pattern('(?=a)a')],
+                'breaks' => [[static fn () => D::string_()->pattern('(?=a)a'), 'not a pattern: (?=a)a']],
                 'meets' => [static fn () => D::string_()->pattern('[a-z]+')],
             ],
 
             // Only A-Z are read as a-z: the Kelvin sign is not k.
             'decoder.enum||distinct_ascii_fold|symbols' => [
                 'breaks' => [
-                    static fn () => D::enumOf(['Red', 'Green', 'RED']),
-                    static fn () => D::enumOf(CaseFoldingTwins::class),
+                    [static fn () => D::enumOf(['Red', 'Green', 'RED']), 'enum: the symbols are not distinct when A-Z are read as a-z'],
+                    [static fn () => D::enumOf(CaseFoldingTwins::class), 'enum: the symbols are not distinct when A-Z are read as a-z'],
                 ],
                 'meets' => [static fn () => D::enumOf(['k', "\u{212A}"])],
             ],
@@ -134,8 +135,8 @@ class RequiresTest extends TestCase
             // are the same form over any decoders.
             'decoder.strictObject||named_fields|fields' => [
                 'breaks' => [
-                    static fn () => D::object($field('a'), D::int_())->strict(),
-                    static fn () => D::combine($field('a'), D::int_())->strict(static fn (mixed ...$v): int => 0),
+                    [static fn () => D::object($field('a'), D::int_())->strict(), 'a strict object cannot have a flat field'],
+                    [static fn () => D::combine($field('a'), D::int_())->strict(static fn (mixed ...$v): int => 0), 'a strict combine cannot have a flat field'],
                 ],
                 'meets' => [
                     static fn () => D::strictObject($field('a'), D::optionalField('b', D::int_()), D::optionalNullableField('c', D::int_())),
@@ -146,11 +147,11 @@ class RequiresTest extends TestCase
 
             // Member names differ by their characters alone.
             'encoder.object||distinct_members|properties' => [
-                'breaks' => [static fn () => object_(
+                'breaks' => [[static fn () => object_(
                     property('a', static fn (array $v): string => 'x', stringEncoder()),
                     property('b', static fn (array $v): string => 'y', stringEncoder()),
                     property('a', static fn (array $v): string => 'z', stringEncoder()),
-                )],
+                ), 'object_: two properties have the key a']],
                 'meets' => [static fn () => object_(
                     property('a', static fn (array $v): string => 'x', stringEncoder()),
                     property('A', static fn (array $v): string => 'y', stringEncoder()),
@@ -173,15 +174,12 @@ class RequiresTest extends TestCase
     public function testRefusesAnArgumentThatBreaksItAndBuildsOneThatMeetsIt(string $contract): void
     {
         $probe = self::probes()[$contract];
-        [$feature, , $check] = explode('|', $contract);
-        $form = substr($feature, strrpos($feature, '.') + 1);
-        $says = "{$form} requires {$check}";
-        foreach ($probe['breaks'] as $i => $build) {
+        foreach ($probe['breaks'] as $i => [$build, $says]) {
             try {
                 $build();
                 $this->fail("{$contract}: breaking argument {$i} was built");
             } catch (\InvalidArgumentException $e) {
-                $this->assertStringContainsString($says, $e->getMessage(), "{$contract}: breaking argument {$i}");
+                $this->assertSame($says, $e->getMessage(), "{$contract}: breaking argument {$i}");
             }
         }
         foreach ($probe['meets'] as $build) {

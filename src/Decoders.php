@@ -23,7 +23,6 @@ use Raoh\Field\OptionalNullableField;
 use Raoh\Input\InputModel;
 use Raoh\Internal\Input;
 use Raoh\Internal\RejectsNativeSerialization;
-use Raoh\Internal\Requires;
 use Raoh\Internal\Text;
 use Raoh\Internal\Number\Floats;
 use Raoh\Value\Decimal;
@@ -383,8 +382,7 @@ final class Decoders implements \Serializable
     public static function enumOf(array|string $symbols, ?StringDecoder $string = null, ?string $message = null): Decoder
     {
         $message = Arguments::message($message);
-        $names = [];
-        $values = [];
+        $byName = [];
         if (is_string($symbols)) {
             if (!enum_exists($symbols)) {
                 throw new \InvalidArgumentException("{$symbols} is not an enum");
@@ -392,23 +390,21 @@ final class Decoders implements \Serializable
             foreach ($symbols::cases() as $case) {
                 // The symbols are the enum's names, which an issue lists: they are refused here,
                 // as listed ones are, where they are not text, and not where an input misses them.
-                $names[] = Arguments::text(
+                $name = Arguments::text(
                     $case instanceof \BackedEnum && is_string($case->value) ? $case->value : $case->name,
                     'a symbol of the enum',
                 );
-                $values[] = $case;
+                $byName[Text::asciiLower($name)] = $case;
             }
+            $count = count($symbols::cases());
         } else {
-            $names = Arguments::texts($symbols, 'the symbols');
-            $values = $names;
+            foreach (Arguments::texts($symbols, 'the symbols') as $name) {
+                $byName[Text::asciiLower($name)] = $name;
+            }
+            $count = count($symbols);
         }
-        if ($names === []) {
-            throw new \InvalidArgumentException('enum: there are no symbols');
-        }
-        Requires::distinctAsciiFold('enum', 'symbols', $names);
-        $byName = [];
-        foreach ($names as $i => $name) {
-            $byName[Text::asciiLower($name)] = $values[$i];
+        if (count($byName) !== $count || $count === 0) {
+            throw new \InvalidArgumentException('enum: the symbols are not distinct when A-Z are read as a-z');
         }
         $allowed = array_map('strval', array_keys($byName));
         sort($allowed, SORT_STRING);

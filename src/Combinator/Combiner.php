@@ -8,8 +8,8 @@ use Raoh\CallableDecoder;
 use Raoh\Decoder;
 use Raoh\Decoders;
 use Raoh\Err;
+use Raoh\FieldDecoder;
 use Raoh\Internal\RejectsNativeSerialization;
-use Raoh\Internal\Requires;
 use Raoh\Issues;
 use Raoh\Ok;
 use Raoh\Path;
@@ -93,7 +93,14 @@ final class Combiner implements \Serializable
      */
     public function strict(callable $f): Decoder
     {
-        return Decoders::strict($this->map($f), Requires::namedFields('strictObject', 'fields', $this->decoders));
+        $knownFields = [];
+        foreach ($this->decoders as $dec) {
+            if (!$dec instanceof FieldDecoder) {
+                throw new \InvalidArgumentException('a strict combine cannot have a flat field');
+            }
+            $knownFields[] = $dec->fieldName();
+        }
+        return Decoders::strict($this->map($f), $knownFields);
     }
 
     /**

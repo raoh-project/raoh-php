@@ -7,7 +7,6 @@ namespace Raoh\Boundary\Array_\Encode;
 use Raoh\CallableEncoder;
 use Raoh\Encoder;
 use Raoh\Internal\Arguments;
-use Raoh\Internal\Requires;
 
 /**
  * Import these functions with:
@@ -117,11 +116,13 @@ function property(string $key, callable $getter, Encoder $enc): PropertyEncoder
  */
 function object_(PropertyEncoder ...$props): Encoder
 {
-    $props = array_values($props);
-    Requires::distinctMembers('object', 'properties', array_map(
-        static fn (PropertyEncoder $p): string => $p->key,
-        $props,
-    ));
+    $keys = [];
+    foreach ($props as $prop) {
+        if (isset($keys[$prop->key])) {
+            throw new \InvalidArgumentException("object_: two properties have the key {$prop->key}");
+        }
+        $keys[$prop->key] = true;
+    }
     return CallableEncoder::of(function (mixed $value) use ($props): array {
         $result = [];
         foreach ($props as $prop) {
