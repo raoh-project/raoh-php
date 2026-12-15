@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Raoh\Builtin;
 
 use Raoh\Internal\Arguments;
+use Raoh\Internal\Requires;
 use Raoh\Path;
 use Raoh\Result;
 use Raoh\Value\Decimal;
@@ -21,9 +22,7 @@ final class DecimalDecoder extends NumberDecoder
     {
         $message = Arguments::message($message);
         $divisor = self::value($divisor);
-        if ($divisor->signum() === 0) {
-            throw new \InvalidArgumentException('multipleOf: the divisor must not be zero');
-        }
+        Requires::nonzero('multipleOf', 'divisor', $divisor->signum() === 0);
         return $this->check(
             static fn (Decimal $v): bool => $v->isMultipleOf($divisor),
             'not_multiple_of',

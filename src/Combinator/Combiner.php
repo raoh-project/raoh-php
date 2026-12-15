@@ -8,8 +8,8 @@ use Raoh\CallableDecoder;
 use Raoh\Decoder;
 use Raoh\Decoders;
 use Raoh\Err;
-use Raoh\FieldDecoder;
 use Raoh\Internal\RejectsNativeSerialization;
+use Raoh\Internal\Requires;
 use Raoh\Issues;
 use Raoh\Ok;
 use Raoh\Path;
@@ -84,21 +84,16 @@ final class Combiner implements \Serializable
     }
 
     /**
-     * Like map(), but also rejects unknown fields in the input array.
-     * Automatically collects known field names from FieldDecoder instances.
+     * Like map(), but also fails with `unknown_field` for every member no field names, as
+     * strictObject does. Every decoder has to be a field that names its member: a flat field
+     * would leave the members it reads unknown, so one is refused here.
      *
      * @param callable $f
      * @return Decoder<mixed, mixed>
      */
     public function strict(callable $f): Decoder
     {
-        $knownFields = [];
-        foreach ($this->decoders as $dec) {
-            if ($dec instanceof FieldDecoder) {
-                $knownFields[] = $dec->fieldName();
-            }
-        }
-        return Decoders::strict($this->map($f), $knownFields);
+        return Decoders::strict($this->map($f), Requires::namedFields('strictObject', 'fields', $this->decoders));
     }
 
     /**

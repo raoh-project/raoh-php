@@ -7,6 +7,7 @@ namespace Raoh\Boundary\Array_\Encode;
 use Raoh\CallableEncoder;
 use Raoh\Encoder;
 use Raoh\Internal\Arguments;
+use Raoh\Internal\Requires;
 
 /**
  * Import these functions with:
@@ -107,12 +108,20 @@ function property(string $key, callable $getter, Encoder $enc): PropertyEncoder
 }
 
 /**
+ * An object with one member for each property, in the order given. No two properties may write
+ * the same member: such properties are refused here, with an \InvalidArgumentException.
+ *
  * @template T
  * @param PropertyEncoder<T> ...$props
  * @return Encoder<T, array<string, mixed>>
  */
 function object_(PropertyEncoder ...$props): Encoder
 {
+    $props = array_values($props);
+    Requires::distinctMembers('object', 'properties', array_map(
+        static fn (PropertyEncoder $p): string => $p->key,
+        $props,
+    ));
     return CallableEncoder::of(function (mixed $value) use ($props): array {
         $result = [];
         foreach ($props as $prop) {

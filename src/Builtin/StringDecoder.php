@@ -11,11 +11,11 @@ use Raoh\Internal\Format\Ip;
 use Raoh\Internal\Format\Ulid;
 use Raoh\Internal\Format\Uri;
 use Raoh\Internal\Format\Uuid;
+use Raoh\Internal\Requires;
 use Raoh\Internal\Text;
 use Raoh\Notation199x\CaseConversion;
 use Raoh\Notation199x\Normalization;
 use Raoh\Notation199x\NormalizationForm;
-use Raoh\Notation199x\Pattern;
 use Raoh\Notation199x\ScalarValues;
 use Raoh\Path;
 use Raoh\Result;
@@ -134,9 +134,7 @@ final class StringDecoder extends BaseDecoder
     {
         $message = Arguments::message($message);
         $allowed = Arguments::texts($allowed, 'the allowed strings');
-        if (count(array_unique($allowed)) !== count($allowed)) {
-            throw new \InvalidArgumentException('oneOf: the allowed strings are not distinct');
-        }
+        Requires::distinct('oneOf', 'allowed', $allowed);
         $set = array_flip($allowed);
         $sorted = $allowed;
         // UTF-8 compared byte by byte is in code point order.
@@ -194,10 +192,7 @@ final class StringDecoder extends BaseDecoder
     {
         $message = Arguments::message($message);
         $pattern = Arguments::text($regex, 'the pattern');
-        $read = Pattern::read($pattern);
-        if (!$read instanceof Pattern) {
-            throw new \InvalidArgumentException("not a pattern: {$pattern}");
-        }
+        $read = Requires::pattern('pattern', 'regex', $pattern);
         return $this->check(
             static fn (string $v): bool => $read->matches($v),
             'invalid_format',

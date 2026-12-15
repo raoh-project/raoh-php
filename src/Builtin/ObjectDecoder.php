@@ -8,8 +8,8 @@ use Raoh\Decoder;
 use Raoh\DecoderTrait;
 use Raoh\Decoders;
 use Raoh\Err;
-use Raoh\FieldDecoder;
 use Raoh\Internal\RejectsNativeSerialization;
+use Raoh\Internal\Requires;
 use Raoh\Issues;
 use Raoh\Ok;
 use Raoh\Path;
@@ -71,13 +71,6 @@ final class ObjectDecoder implements Decoder, \Serializable
      */
     public function strict(): Decoder
     {
-        $known = [];
-        foreach ($this->fields as $field) {
-            if (!$field instanceof FieldDecoder) {
-                throw new \InvalidArgumentException('a strict object cannot have a flat field');
-            }
-            $known[] = $field->fieldName();
-        }
-        return Decoders::strict($this, $known);
+        return Decoders::strict($this, Requires::namedFields('strictObject', 'fields', $this->fields));
     }
 }
