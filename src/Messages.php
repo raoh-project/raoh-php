@@ -7,6 +7,7 @@ namespace Raoh;
 use Raoh\Internal\Arguments;
 use Raoh\Internal\MessageForm;
 use Raoh\Internal\Properties;
+use Raoh\Internal\RejectsNativeSerialization;
 
 /**
  * A message catalogue: a template for each message key, which an issue's metadata fills in.
@@ -19,8 +20,10 @@ use Raoh\Internal\Properties;
  * A catalogue is a resolver: pass it to {@see Issues::resolve()} to write every derived message
  * in its language. A message the user of the library gave is left as it is.
  */
-final class Messages
+final class Messages implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private static ?self $english = null;
     private static ?self $japanese = null;
 
@@ -63,11 +66,14 @@ final class Messages
      */
     public function with(array $templates): self
     {
+        // Each template is copied into a new array as it is checked, so a reference in the given
+        // array changes nothing kept.
+        $kept = [];
         foreach ($templates as $key => $template) {
             Arguments::text((string) $key, 'a message key');
-            Arguments::text($template, "the template of {$key}");
+            $kept[$key] = Arguments::text($template, "the template of {$key}");
         }
-        return new self([...$this->templates, ...$templates]);
+        return new self([...$this->templates, ...$kept]);
     }
 
     /**
@@ -79,7 +85,9 @@ final class Messages
     }
 
     /**
-     * The message for an issue of that key and code, or null when neither has a template.
+     * The message for an issue of that key and code, or null when neither has a template. A value
+     * of the metadata a placeholder names that holds itself is refused with an
+     * \InvalidArgumentException.
      *
      * @param array<array-key, mixed> $meta
      */
@@ -95,7 +103,7 @@ final class Messages
                 if (!array_key_exists($m[1], $meta)) {
                     return $m[0];
                 }
-                return MessageForm::of($meta[$m[1]]) ?? $m[0];
+                return MessageForm::of($meta[$m[1]], "the metadata {$m[1]}") ?? $m[0];
             },
             $template,
         ) ?? $template;

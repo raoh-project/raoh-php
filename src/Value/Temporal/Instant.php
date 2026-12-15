@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Raoh\Value\Temporal;
 
+use Raoh\Internal\RejectsNativeSerialization;
 use Raoh\Notation199x\TemporalAnswer;
 use Raoh\Notation199x\TemporalKind;
 use Raoh\Notation199x\TemporalText;
@@ -13,8 +14,10 @@ use Raoh\Notation199x\TemporalText;
  * second of year -1000000000 to the last of year 1000000000, a year further on either side than a
  * date holds, since an offset and an hour 24 move a moment across the end of a year.
  */
-final readonly class Instant
+final readonly class Instant implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct(
         private int $epochSecond,
         private int $nano,

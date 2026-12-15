@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Raoh\Value\Temporal;
 
+use Raoh\Internal\RejectsNativeSerialization;
 use Raoh\Notation199x\TemporalAnswer;
 use Raoh\Notation199x\TemporalKind;
 use Raoh\Notation199x\TemporalText;
@@ -11,8 +12,10 @@ use Raoh\Notation199x\TemporalText;
 /**
  * A day of the proleptic Gregorian calendar, from year -999999999 to 999999999.
  */
-final readonly class LocalDate
+final readonly class LocalDate implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct(
         private int $year,
         private int $month,

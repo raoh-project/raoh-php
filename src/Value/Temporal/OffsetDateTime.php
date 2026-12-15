@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Raoh\Value\Temporal;
 
+use Raoh\Internal\RejectsNativeSerialization;
 use Raoh\Notation199x\TemporalAnswer;
 use Raoh\Notation199x\TemporalKind;
 use Raoh\Notation199x\TemporalText;
@@ -13,8 +14,10 @@ use Raoh\Notation199x\TemporalText;
  * offsets are different values even where they name the same instant, and compareTo compares the
  * instants alone, so `09:00Z` and `10:00+01:00` compare 0 without being equal.
  */
-final readonly class OffsetDateTime
+final readonly class OffsetDateTime implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct(
         private LocalDateTime $dateTime,
         private int $offsetSeconds,

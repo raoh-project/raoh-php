@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace Raoh;
 
 use Raoh\Internal\Arguments;
+use Raoh\Internal\RejectsNativeSerialization;
 
 /**
  * @template-covariant T
  */
-abstract readonly class Result
+abstract readonly class Result implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     /**
      * @template U
      * @param U $value
@@ -165,6 +168,9 @@ abstract readonly class Result
     }
 
     /**
+     * The value, or a `\RuntimeException` whose message is `Decode failed:`, a line feed, and the
+     * issues as {@see Issues::__toString()} writes them, a line each.
+     *
      * @return T
      * @throws \RuntimeException
      */
@@ -172,12 +178,7 @@ abstract readonly class Result
     {
         return $this->fold(
             fn ($v) => $v,
-            fn (Issues $issues) => throw new \RuntimeException(
-                'Decode failed: ' . implode('; ', array_map(
-                    fn (Issue $i) => ($i->path->toJsonPointer() ?: '/') . ': ' . $i->message,
-                    $issues->toArray(),
-                )),
-            ),
+            fn (Issues $issues) => throw new \RuntimeException("Decode failed:\n" . $issues),
         );
     }
 
@@ -227,7 +228,7 @@ abstract readonly class Result
     public static function traverse(array $items, callable $f, ?Path $basePath = null): Result
     {
         $basePath ??= Path::root();
-        $accumulated = Issues::empty();
+        $failed = [];
         $values = [];
         foreach ($items as $i => $item) {
             $itemPath = $basePath->append((string) $i);
@@ -236,11 +237,11 @@ abstract readonly class Result
                 $values[] = $r->value;
             } else {
                 /** @var Err<U> $r */
-                $accumulated = $accumulated->merge($r->issues);
+                $failed[] = $r->issues;
             }
         }
-        return $accumulated->isEmpty()
+        return $failed === []
             ? Result::ok($values)
-            : Result::err($accumulated);
+            : Result::err(Issues::concat(...$failed));
     }
 }

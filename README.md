@@ -9,7 +9,7 @@ It is built around a parse-don't-validate approach:
 
 - decode at the boundary
 - keep invalid states out of the domain model
-- return failures as values instead of throwing
+- return invalid input as issues instead of throwing
 - attach structured errors to precise paths
 
 raoh-php is closer to a parser/decoder library than to a traditional validation library.
@@ -36,7 +36,9 @@ composer install
 
 The tests that run the specification's suite read it from `RAOH_SPECIFICATION_DIR`, or from `raoh-specification` beside this repository, and are skipped where there is none.
 
-Three rules hold the library together, and a test holds each one for every entry point rather than for the ones someone remembered. Decoding never throws: whatever PHP value a decoder is handed, `Internal\Input` reads it, and bad input is an issue (`TotalityTest` runs every decoder of the suite on values outside the input model). What a caller gives is checked where it is given: `Internal\Arguments` reads every argument the library keeps, and a string that is not UTF-8 is refused (`EntryPointTest` finds every public entry point that takes a string by reflection). A public value type holds its own invariants whoever makes it (`InvariantTest`). And what is known when a decoder is built is checked then: `BuildOrRefuseTest` calls every public entry point that gives a decoder with each argument replaced by values wrong in the ways an argument can be, and each call is refused or gives a decoder that decodes good and bad input without throwing. `tests/public-api.txt` records the public API, and a test fails when the code differs from it: a pull request that changes the API writes it again with `composer public-api`, and says in `CHANGELOG.md` what the change means for code that uses raoh-php.
+The tools that judge the code, PHPStan and PHPUnit, are required at exact versions. `composer.lock` is not committed, so the library is tested with the versions of its dependencies its users resolve; a tool is no such dependency, and a release of one would otherwise change what CI says of a change that did not change. Moving to a newer one is a change of its own.
+
+Three rules hold the library together, and a test holds each one for every entry point rather than for the ones someone remembered. Decoding never throws for bad input: whatever PHP value a decoder is handed, `Input\InputModel` reads it, and bad input is an issue (`TotalityTest` runs every decoder of the suite on values outside the input model). Besides what a function the program gives throws, the one exception a decode throws is `EvaluationLimitExceededException`, for a run that would go deeper than 128 `lazy` decoders, which ends without an answer and says nothing about whether the input conforms. What a caller gives is checked where it is given: `Internal\Arguments` reads every argument the library keeps, and a string that is not UTF-8 is refused (`EntryPointTest` finds every public entry point that takes a string by reflection). A public value type holds its own invariants whoever makes it (`InvariantTest`). And what is known when a decoder is built is checked then: `BuildOrRefuseTest` calls every public entry point that gives a decoder with each argument replaced by values wrong in the ways an argument can be, and each call is refused or gives a decoder that decodes good and bad input without throwing. `tests/public-api.txt` records the public API, and a test fails when the code differs from it: a pull request that changes the API writes it again with `composer public-api`, and says in `CHANGELOG.md` what the change means for code that uses raoh-php.
 
 ## Package Layout
 
@@ -49,7 +51,7 @@ src/
 ├── Decoder.php, DecoderTrait.php # interface Decoder; map / flatMap / refine / nullable / withDefault / recover
 ├── Decoders.php                  # every constructor and combinator
 ├── Absent.php, PresentNull.php, Present.php   # tri-state presence
-├── Input/                        # the input model: Json::parse, JsonNumber, JsonObject
+├── Input/                        # the input model: Json::parse, JsonNumber, JsonObject, InputModel, Kind
 ├── Value/                        # Decimal, Float32, and Temporal/ (LocalDate, LocalTime, ...)
 ├── Builtin/                      # StringDecoder, IntDecoder, LongDecoder, FloatDecoder, DoubleDecoder,
 │                                 # DecimalDecoder, BoolDecoder, TemporalDecoder, ListDecoder, DictDecoder,
@@ -120,6 +122,8 @@ A decoder reads an input value and produces either:
 A decoder reads the input model of the specification: what a JSON text denotes, with every number kept as it is written. `Raoh\Input\Json::parse($text)` reads a JSON text into it, every number a `JsonNumber` holding its lexeme and every object a `JsonObject` holding its members in order; `from_json($decoder)` does the same for a decoder. `json_decode` cannot be used for this: it turns `1.50` into 1.5, `-0` into 0, and an integer past 2⁶³ into a float, and it gives `{}` and `[]` as the same PHP value.
 
 A decoder also reads the PHP values an application already has: an associative array or a `stdClass` is an object, a list is an array, and an int or a float is a number, read as the number it already is. `[]` is both an empty object and an empty array, since PHP does not tell them apart. A string is a string: `int_()` rejects `"42"`, and form data is read with `string_()->toInt()`.
+
+How a PHP value is read is `Raoh\Input\InputModel`, which every decoder asks and nothing else decides. Code that hands PHP values on to another reader of the input model, such as an adapter for a library in another language, asks it too and reads them as the decoders do: `InputModel::kind($v)` gives the `Raoh\Input\Kind` of a value, and `text()`, `lexeme()`, `elements()` and `members()` read what that kind holds. A value is of a kind exactly when the reader of that kind gives it. `[]` is `Kind::ArrayOrObject`, which is both, and a value the model has no place for is `Kind::Outside`, which `InputModel::actual($v)` names as a decoder's `type_mismatch` does. It reads data and runs no code of the application's: a class extending `stdClass`, whose property hooks reading would run, is `Outside`. A kind is how a value is held, not that a decoder takes it: `decimal()` refuses a lexeme whose scale is past what the input model holds, and whether a value is refused at all is the decoder's to say.
 
 The values decoders give are a PHP `int` for `int_()` (int32) and `long()` (int64), a PHP `float` for `double()`, a `Raoh\Value\Float32` for `float_()` (PHP has no float32 of its own), a `Raoh\Value\Decimal` for `decimal()`, which keeps the scale it was written with, and the `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime` and `Instant` of `Raoh\Value\Temporal` for the temporal operations of a string.
 
@@ -463,8 +467,8 @@ The `Decoders` class and boundary functions provide reusable combinators.
 
 - `Decoders::lazy(callable $fn)` — for recursive decoders
 - `Decoders::withDefault(Decoder $dec, mixed $fallback)`, `$dec->withDefault($fallback)` — the default for a null or absent input; the value itself, so a Closure is refused
-- `Decoders::recover(Decoder $dec, mixed $fallback)`, `$dec->recover($fallback)` — the fallback for any decoding failure, the value itself; `recoverWith(fn (Issues $issues) => ...)` computes it from the issues
-- `Decoders::oneOf(Decoder ...$candidates)` — the first candidate that succeeds; `one_of_failed` with each candidate's issues if all fail
+- `Decoders::recover(Decoder $dec, mixed $fallback)`, `$dec->recover($fallback)` — the fallback for whatever issues the decoder reports, the value itself, while a stopped run is not replaced; `recoverWith(fn (Issues $issues) => ...)` computes it from the issues
+- `Decoders::oneOf(Decoder ...$candidates)` — the first candidate that succeeds; `one_of_failed` with each candidate's issues if every one reports issues
 - `discriminate($field, ['circle' => $circle, 'square' => $square])` — the variant the tag member names; `discriminate_by($field, $tag, $variants)` reads the tag with a decoder of its own
 - `enum_of(['RED', 'GREEN'])` or `enum_of(Color::class)` — one of the symbols, ASCII case-insensitively: a string-backed enum's symbols are its values, any other enum's its case names
 - `literal('v1')` — exactly that string
@@ -488,6 +492,8 @@ combine(
 
 `strict($dec, ['name', 'age'])` does the same around any decoder, such as a `discriminate`.
 
+Every decoder given to `strict_object` or to `combine(...)->strict(...)` has to be a field. A flat field, any other decoder, reads the whole input, so the members it reads cannot be told from the unknown ones; it is refused with an `InvalidArgumentException` when the decoder is built.
+
 ### `lazy(...)`
 
 For recursive structures:
@@ -505,6 +511,20 @@ $commentDecoder = combine(
 )->map(fn($body, $replies) => new Comment($body, $replies));
 ```
 
+A run goes at most 128 `lazy` decoders deep along one chain of calls, as the Raoh Specification's
+`evaluation.md` fixes for every implementation. Input nested deeper, or a `lazy` that reaches
+itself without reading any input, stops the run with `Raoh\EvaluationLimitExceededException`,
+which holds the limit in `$limit` and the path of the `lazy` it did not enter in `$path`. The
+depth one field, element or candidate reaches is not carried to the next. A stopped run is not an
+issue: `recover` does not replace it, `one_of` does not try another candidate, and `object`,
+`combine`, `list_of` and `dict` do not gather it or go on. The limit bounds recursion through
+`lazy`; it does not promise that every decoder fits on the stack. A decoder you write yourself
+passes the `Path` it was given, or one made from it with `append()`, to the decoders it calls. A
+decode started with no path or a fresh one, such as `Path::root()`, begins a new run with its own
+limit; recursion across such runs is not counted, and bounding it is the caller's to do. How deep
+the run is does not take part in comparing paths: two paths that name the same location are `==`
+whatever depth a run reached at either.
+
 ### `discriminate(...)` and `one_of(...)`
 
 For discriminated union decoding:
@@ -516,7 +536,7 @@ $contactDecoder = discriminate('kind', [
 ]);
 ```
 
-A tag that names no variant gives `not_allowed` at `/kind`. When there is no tag, `one_of(...)` tries each candidate in turn; if all fail, `one_of_failed` is returned with candidate-specific errors in `meta.candidates`.
+A tag that names no variant gives `not_allowed` at `/kind`. When there is no tag, `one_of(...)` tries each candidate in turn; if every one reports issues, `one_of_failed` is returned with candidate-specific errors in `meta.candidates`.
 
 ### `withDefault(...)` vs `recover(...)`
 
@@ -526,7 +546,7 @@ Use `withDefault(...)` when a value is conceptually optional and you want a fall
 field('role', enum_of(Role::class)->withDefault(Role::Member))
 ```
 
-Use `recover(...)` when you want to tolerate any decoding failure:
+Use `recover(...)` when you want to tolerate whatever issues the decoder reports:
 
 ```php
 field('pageSize', int_()->range(1, 100)->recover(20))
@@ -608,7 +628,7 @@ use function Raoh\Boundary\Array_\Encode\{string_, int_, float_, bool_,
 | `nullable($enc)` | Passes `null` through; delegates non-null to `$enc` |
 | `with_default($enc, $default)` | Encodes `$default` when input is `null` |
 | `property($key, $getter, $enc)` | Binds a map key, a getter, and a value encoder |
-| `object_(...$props)` | Domain object → `array<string, mixed>` |
+| `object_(...$props)` | Domain object → `array<string, mixed>`; two properties with one key are refused when it is built |
 | `nested($enc)` | Marks an object encoder as a nested value (intent signal) |
 | `list_($enc)` | Encodes every element of a list |
 
@@ -674,6 +694,12 @@ Useful helpers on `Issues`:
 - `format()` — nested structure with `_errors` keys
 - `toJsonList()` — flat list of `{path, code, message, meta}` objects, convenient for APIs; a decimal or a temporal value in `meta` is written as its text, and a float JSON cannot carry (-0, NaN, ±Infinity) as a tag such as `{"float": "-0"}`
 - `toArray()` — access the raw list of `Issue` objects
+
+## Native Serialization
+
+The library's objects are not serialized by PHP's native serialization: `serialize()` and `unserialize()` throw a `LogicException` for every class of the library except the enums. `unserialize()` makes an object without its constructor, and the constructors are what make an `Issue`, a `Path` or a `Decimal` what its type says. To keep issues or values, write an outside form, such as `toJsonList()` or what an encoder gives, and decode it again.
+
+Every such class implements `\Serializable` only so that the legacy `C:` form is refused on PHP before 8.6; it does not mean that the object can be serialized.
 
 ## Supported Usage Patterns
 

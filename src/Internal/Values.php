@@ -17,8 +17,10 @@ use Raoh\Value\Float32;
  *
  * @internal
  */
-final class Values
+final class Values implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct()
     {
     }
@@ -30,8 +32,21 @@ final class Values
 
     /**
      * A string that two values share exactly when they are the same value.
+     *
+     * What is compared is a value a decoder gave, which a function a caller gave `map()` may have
+     * made, so an array or a presence is first kept as {@see Arguments::held()} keeps it: a value
+     * that holds itself, which no value of the model is, throws a \LogicException rather than
+     * being walked without end.
      */
     public static function key(mixed $v): string
+    {
+        if (is_array($v) || $v instanceof Present) {
+            $v = Arguments::held($v, 'a value compared', \LogicException::class);
+        }
+        return self::keyOf($v);
+    }
+
+    private static function keyOf(mixed $v): string
     {
         return match (true) {
             $v === null => 'n',
@@ -43,7 +58,7 @@ final class Values
             $v instanceof Decimal => 'm' . $v->coefficient() . 'e' . $v->scale(),
             $v instanceof Absent => 'A',
             $v instanceof PresentNull => 'N',
-            $v instanceof Present => 'P' . self::key($v->value),
+            $v instanceof Present => 'P' . self::keyOf($v->value),
             $v instanceof \UnitEnum => 'u' . $v::class . '::' . $v->name,
             is_array($v) => self::arrayKey($v),
             Wire::isText($v) => 'o' . $v::class . ':' . $v,
@@ -62,7 +77,7 @@ final class Values
     {
         $parts = [];
         foreach ($v as $k => $e) {
-            $key = self::key($e);
+            $key = self::keyOf($e);
             $parts[] = strlen((string) $k) . ':' . $k . strlen($key) . ':' . $key;
         }
         if (!array_is_list($v)) {

@@ -10,7 +10,9 @@ use Raoh\Combinator\Combiner;
 use Raoh\Decoder;
 use Raoh\Decoders;
 use Raoh\FieldDecoder;
+use Raoh\Input\InputModel;
 use Raoh\Internal\Input;
+use Raoh\Internal\RejectsNativeSerialization;
 use Raoh\Path;
 use Raoh\Present;
 use Raoh\PresentNull;
@@ -31,8 +33,10 @@ use Raoh\Builtin\StringDecoder;
  * {@see Input}): an associative array is an object, a list an array.
  * Public API is exposed via functions.php.
  */
-final class ArrayDecoders
+final class ArrayDecoders implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct()
     {
     }
@@ -114,7 +118,7 @@ final class ArrayDecoders
     {
         return CallableDecoder::of(static function (mixed $in, ?Path $path = null) use ($dec): Result {
             $p = $path ?? Path::root();
-            if (Input::members($in) === null) {
+            if (InputModel::members($in) === null) {
                 return Input::mismatch($in, $p, 'object');
             }
             return $dec->decode($in, $p);

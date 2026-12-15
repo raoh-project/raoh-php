@@ -14,7 +14,8 @@ use Raoh\MessageKeys;
 
 /**
  * Decoding is total: every decoder the specification's suite names reports bad input as issues,
- * whatever PHP value it is handed, and never throws. It is run on the values the input model has
+ * whatever PHP value it is handed, and never throws. None of them is a `lazy`, whose stop is the
+ * one exception a decode throws besides what a function the program gives throws. It is run on the values the input model has
  * no place for, given as the whole input and as each member or element of the case's own input,
  * so that a decoder deep inside a form meets them too.
  *

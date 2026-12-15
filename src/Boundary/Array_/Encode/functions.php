@@ -6,6 +6,7 @@ namespace Raoh\Boundary\Array_\Encode;
 
 use Raoh\CallableEncoder;
 use Raoh\Encoder;
+use Raoh\Internal\Arguments;
 
 /**
  * Import these functions with:
@@ -79,6 +80,10 @@ function nullable(Encoder $enc): Encoder
 }
 
 /**
+ * The encoder, given the default in place of null. The default is kept as the decoders' withDefault
+ * keeps one: a reference in it is replaced by the value it refers to now, and a default that holds
+ * itself is refused.
+ *
  * @template T
  * @param Encoder<T, mixed> $enc
  * @param T $default
@@ -86,6 +91,7 @@ function nullable(Encoder $enc): Encoder
  */
 function with_default(Encoder $enc, mixed $default): Encoder
 {
+    $default = Arguments::held($default, 'the default value');
     return CallableEncoder::of(fn(mixed $v): mixed => $enc->encode($v ?? $default));
 }
 
@@ -101,12 +107,22 @@ function property(string $key, callable $getter, Encoder $enc): PropertyEncoder
 }
 
 /**
+ * An object with one member for each property, in the order given. No two properties may write
+ * the same member: such properties are refused here, with an \InvalidArgumentException.
+ *
  * @template T
  * @param PropertyEncoder<T> ...$props
  * @return Encoder<T, array<string, mixed>>
  */
 function object_(PropertyEncoder ...$props): Encoder
 {
+    $keys = [];
+    foreach ($props as $prop) {
+        if (isset($keys[$prop->key])) {
+            throw new \InvalidArgumentException("object_: two properties have the key {$prop->key}");
+        }
+        $keys[$prop->key] = true;
+    }
     return CallableEncoder::of(function (mixed $value) use ($props): array {
         $result = [];
         foreach ($props as $prop) {

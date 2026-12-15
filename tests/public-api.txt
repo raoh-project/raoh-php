@@ -1,7 +1,7 @@
 final readonly class Raoh\Absent extends Raoh\Presence
   __construct(): mixed
 
-final class Raoh\Boundary\Array_\ArrayDecoders
+final class Raoh\Boundary\Array_\ArrayDecoders implements Serializable uses Raoh\Internal\RejectsNativeSerialization
   bool_(): Raoh\Builtin\BoolDecoder static
   bytes(): Raoh\Decoder static {@return Decoder<mixed, string>}
   combine(Raoh\Decoder ...$decoders): Raoh\Combinator\Combiner static {@param Decoder<mixed, mixed> ...$decoders}
@@ -22,12 +22,12 @@ final class Raoh\Boundary\Array_\ArrayDecoders
   optionalNullableField(string $name, Raoh\Decoder $dec): Raoh\FieldDecoder static {@template T; @param Decoder<mixed, T> $dec; @return FieldDecoder<mixed, Absent|PresentNull|Present<T>>}
   string_(): Raoh\Builtin\StringDecoder static
 
-final class Raoh\Boundary\Array_\Encode\PropertyEncoder {@template T}
+final class Raoh\Boundary\Array_\Encode\PropertyEncoder implements Serializable uses Raoh\Internal\RejectsNativeSerialization {@template T}
   __construct(string $key, Closure $getter, Raoh\Encoder $encoder): mixed {@param \Closure(T): mixed $getter; @param Encoder<mixed, mixed> $encoder}
   encode(mixed $value): mixed {@param T $value}
   readonly $key: string
 
-final class Raoh\Boundary\Json\JsonDecoders
+final class Raoh\Boundary\Json\JsonDecoders implements Serializable uses Raoh\Internal\RejectsNativeSerialization
   bool_(): Raoh\Builtin\BoolDecoder static {@return \Raoh\Builtin\BoolDecoder}
   combine(Raoh\Decoder ...$decoders): Raoh\Combinator\Combiner static {@param Decoder<mixed, mixed> ...$decoders}
   field(string $name, Raoh\Decoder $dec): Raoh\FieldDecoder static {@template T; @param Decoder<mixed, T> $dec; @return \Raoh\FieldDecoder<mixed, T>}
@@ -40,7 +40,7 @@ final class Raoh\Boundary\Json\JsonDecoders
   optionalField(string $name, Raoh\Decoder $dec): Raoh\FieldDecoder static {@template T; @param Decoder<mixed, T> $dec; @return \Raoh\FieldDecoder<mixed, T|null>}
   string_(): Raoh\Builtin\StringDecoder static {@return \Raoh\Builtin\StringDecoder}
 
-abstract class Raoh\Builtin\BaseDecoder implements Raoh\Decoder uses Raoh\DecoderTrait {@template T; @implements Decoder<mixed, T>}
+abstract class Raoh\Builtin\BaseDecoder implements Raoh\Decoder, Serializable uses Raoh\Internal\RejectsNativeSerialization, Raoh\DecoderTrait {@template T; @implements Decoder<mixed, T>}
   decode(mixed $in, ?Raoh\Path $path = null): Raoh\Result
 
 final class Raoh\Builtin\BoolDecoder extends Raoh\Builtin\BaseDecoder {@extends BaseDecoder<bool>}
@@ -92,7 +92,7 @@ abstract class Raoh\Builtin\NumberDecoder extends Raoh\Builtin\BaseDecoder {@tem
   positive(?string $message = null): static
   range(mixed $min, mixed $max, ?string $message = null): static
 
-final class Raoh\Builtin\ObjectDecoder implements Raoh\Decoder uses Raoh\DecoderTrait {@implements Decoder<mixed, list<mixed>>}
+final class Raoh\Builtin\ObjectDecoder implements Raoh\Decoder, Serializable uses Raoh\Internal\RejectsNativeSerialization, Raoh\DecoderTrait {@implements Decoder<mixed, list<mixed>>}
   __construct(Raoh\Decoder ...$fields): mixed {@param Decoder<mixed, mixed> ...$fields}
   decode(mixed $in, ?Raoh\Path $path = null): Raoh\Result
   strict(): Raoh\Decoder {@return Decoder<mixed, list<mixed>>}
@@ -135,24 +135,24 @@ final class Raoh\Builtin\TemporalDecoder extends Raoh\Builtin\BaseDecoder {@temp
   before(object|string $bound, ?string $message = null): static {@param T|string $bound}
   between(object|string $from, object|string $to, ?string $message = null): static {@param T|string $from; @param T|string $to}
 
-final class Raoh\CallableDecoder implements Raoh\Decoder uses Raoh\DecoderTrait {@template I; @template T; @implements Decoder<I, T>}
+final class Raoh\CallableDecoder implements Raoh\Decoder, Serializable uses Raoh\Internal\RejectsNativeSerialization, Raoh\DecoderTrait {@template I; @template T; @implements Decoder<I, T>}
   decode(mixed $in, ?Raoh\Path $path = null): Raoh\Result
   of(callable $fn): Raoh\CallableDecoder static
 
-final class Raoh\CallableEncoder implements Raoh\Encoder {@template T; @template O; @implements Encoder<T, O>}
+final class Raoh\CallableEncoder implements Raoh\Encoder, Serializable uses Raoh\Internal\RejectsNativeSerialization {@template T; @template O; @implements Encoder<T, O>}
   andThen(Raoh\Encoder $next): Raoh\Encoder {@template P; @param Encoder<O, P> $next; @return Encoder<T, P>}
   contramap(callable $f): Raoh\Encoder {@template S; @param callable(S): T $f; @return Encoder<S, O>}
   encode(mixed $value): mixed
   of(callable $fn): Raoh\CallableEncoder static
 
-final class Raoh\Combinator\Combiner
+final class Raoh\Combinator\Combiner implements Serializable uses Raoh\Internal\RejectsNativeSerialization
   __construct(array $decoders): mixed {@param list<Decoder<mixed, mixed>> $decoders}
   flatMap(callable $f): Raoh\Decoder {@param callable $f; @return Decoder<mixed, mixed>}
   map(callable $f): Raoh\Decoder {@param callable $f; @return Decoder<mixed, mixed>}
   strict(callable $f): Raoh\Decoder {@param callable $f; @return Decoder<mixed, mixed>}
 
 interface Raoh\Decoder {@template I; @template T}
-  decode(mixed $in, ?Raoh\Path $path = null): Raoh\Result {@param I $in; @return Result<T>}
+  decode(mixed $in, ?Raoh\Path $path = null): Raoh\Result {@param I $in; @param ?Path $path where the input is, used for error reporting, and the run the decode is part of; pass it, or a path made from it, to the decoders this one calls; @return Result<T>}
 
 trait Raoh\DecoderTrait {@template I; @template T}
   asList(): Raoh\Decoder {@return Decoder<mixed, list<T>>}
@@ -165,7 +165,7 @@ trait Raoh\DecoderTrait {@template I; @template T}
   refine(callable $predicate, string $code, string $message, Closure|array $meta = [], ?string $messageKey = null): Raoh\Decoder {@param callable(T): bool $predicate; @param array<array-key, mixed>|\Closure(T): array<array-key, mixed> $meta; @return Decoder<I, T>}
   withDefault(mixed $fallback): Raoh\Decoder {@param T $fallback; @return Decoder<I, T>}
 
-final class Raoh\Decoders
+final class Raoh\Decoders implements Serializable uses Raoh\Internal\RejectsNativeSerialization
   bool_(): Raoh\Builtin\BoolDecoder static
   combine(Raoh\Decoder ...$decoders): Raoh\Combinator\Combiner static {@param Decoder<mixed, mixed> ...$decoders}
   decimal(): Raoh\Builtin\DecimalDecoder static
@@ -226,33 +226,45 @@ enum Raoh\ErrorCodes
   case TypeMismatch = 'type_mismatch'
   case UnknownField = 'unknown_field'
 
+final class Raoh\EvaluationLimitExceededException extends RuntimeException implements Serializable uses Raoh\Internal\RejectsNativeSerialization
+  readonly $limit: int
+  readonly $path: Raoh\Path
+
 interface Raoh\FieldDecoder {@template I; @template T; @extends Decoder<I, T>}
   fieldName(): string
 
-final class Raoh\Field\Field implements Raoh\Decoder, Raoh\FieldDecoder uses Raoh\DecoderTrait {@template T; @implements FieldDecoder<mixed, T>}
+final class Raoh\Field\Field implements Raoh\Decoder, Raoh\FieldDecoder, Serializable uses Raoh\Internal\RejectsNativeSerialization, Raoh\DecoderTrait {@template T; @implements FieldDecoder<mixed, T>}
   __construct(string $name, Raoh\Decoder $decoder): mixed {@param Decoder<mixed, T> $decoder}
   decode(mixed $in, ?Raoh\Path $path = null): Raoh\Result
   fieldName(): string
 
-final class Raoh\Field\OptionalField implements Raoh\Decoder, Raoh\FieldDecoder uses Raoh\DecoderTrait {@template T; @implements FieldDecoder<mixed, T|null>}
+final class Raoh\Field\OptionalField implements Raoh\Decoder, Raoh\FieldDecoder, Serializable uses Raoh\Internal\RejectsNativeSerialization, Raoh\DecoderTrait {@template T; @implements FieldDecoder<mixed, T|null>}
   __construct(string $name, Raoh\Decoder $decoder): mixed {@param Decoder<mixed, T> $decoder}
   decode(mixed $in, ?Raoh\Path $path = null): Raoh\Result
   fieldName(): string
 
-final class Raoh\Field\OptionalNullableField implements Raoh\Decoder, Raoh\FieldDecoder uses Raoh\DecoderTrait {@template T; @implements FieldDecoder<mixed, Absent|PresentNull|Present<T>>}
+final class Raoh\Field\OptionalNullableField implements Raoh\Decoder, Raoh\FieldDecoder, Serializable uses Raoh\Internal\RejectsNativeSerialization, Raoh\DecoderTrait {@template T; @implements FieldDecoder<mixed, Absent|PresentNull|Present<T>>}
   __construct(string $name, Raoh\Decoder $decoder): mixed {@param Decoder<mixed, T> $decoder}
   decode(mixed $in, ?Raoh\Path $path = null): Raoh\Result
   fieldName(): string
 
-final class Raoh\Input\Json
+final class Raoh\Input\InputModel implements Serializable uses Raoh\Internal\RejectsNativeSerialization
+  actual(mixed $in): string static
+  elements(mixed $in): ?array static {@return list<mixed>|null}
+  kind(mixed $in): Raoh\Input\Kind static
+  lexeme(mixed $in): ?string static
+  members(mixed $in): ?array static {@return array<array-key, mixed>|null}
+  text(mixed $in): ?string static
+
+final class Raoh\Input\Json implements Serializable uses Raoh\Internal\RejectsNativeSerialization
   parse(string $text, int $maxDepth = 512): mixed static
 
-final readonly class Raoh\Input\JsonNumber implements Stringable
+final readonly class Raoh\Input\JsonNumber implements Serializable, Stringable uses Raoh\Internal\RejectsNativeSerialization
   __construct(string $lexeme): mixed
   __toString(): string
   readonly $lexeme: string
 
-final class Raoh\Input\JsonObject implements Countable
+final class Raoh\Input\JsonObject implements Countable, Serializable uses Raoh\Internal\RejectsNativeSerialization
   __construct(iterable $members = []): mixed {@param iterable<string|int, mixed> $members}
   count(): int
   get(string $name): mixed
@@ -260,8 +272,20 @@ final class Raoh\Input\JsonObject implements Countable
   members(): Generator {@return \Generator<string, mixed>}
   names(): array {@return list<string>}
 
-final readonly class Raoh\Issue
+enum Raoh\Input\Kind
+  case Array
+  case ArrayOrObject
+  case Boolean
+  case Missing
+  case Null
+  case Number
+  case Object
+  case Outside
+  case String
+
+final readonly class Raoh\Issue implements Serializable, Stringable uses Raoh\Internal\RejectsNativeSerialization
   __construct(Raoh\Path $path, string $code, string $message, array $meta = [], bool $customMessage = false, ?string $messageKey = null): mixed {@param array<array-key, mixed> $meta}
+  __toString(): string
   custom(Raoh\Path $path, string $code, string $message, array $meta = [], ?string $messageKey = null): Raoh\Issue static {@param array<array-key, mixed> $meta}
   derived(Raoh\Path $path, string $messageKey, array $meta = [], ?string $message = null): Raoh\Issue static {@param array<array-key, mixed> $meta}
   of(Raoh\Path $path, string $code, string $message, array $meta = [], ?string $messageKey = null): Raoh\Issue static {@param array<array-key, mixed> $meta}
@@ -276,8 +300,10 @@ final readonly class Raoh\Issue
   withCustomMessage(string $message): Raoh\Issue
   withMeta(array $meta): Raoh\Issue {@param array<array-key, mixed> $meta}
 
-final class Raoh\Issues
+final class Raoh\Issues implements Serializable, Stringable uses Raoh\Internal\RejectsNativeSerialization
+  __toString(): string
   add(Raoh\Issue $issue): Raoh\Issues
+  concat(Raoh\Issues ...$lists): Raoh\Issues static
   empty(): Raoh\Issues static
   flatten(): array {@return array<string, list<string>>}
   format(): array {@return array<string, mixed>}
@@ -324,7 +350,7 @@ enum Raoh\MessageKeys
   case TypeMismatchNumericRange = 'type_mismatch.numeric_range'
   case TypeMismatchStringKeys = 'type_mismatch.string_keys'
 
-final class Raoh\Messages
+final class Raoh\Messages implements Serializable uses Raoh\Internal\RejectsNativeSerialization
   __invoke(string $key, array $meta): ?string {@param array<array-key, mixed> $meta}
   english(): Raoh\Messages static
   format(string $messageKey, string $code, array $meta): ?string {@param array<array-key, mixed> $meta}
@@ -338,16 +364,17 @@ final readonly class Raoh\Ok extends Raoh\Result implements Stringable {@templat
   __toString(): string
   readonly $value: mixed
 
-final class Raoh\Path implements Stringable
+final class Raoh\Path implements Serializable, Stringable uses Raoh\Internal\RejectsNativeSerialization
   __toString(): string
   append(string $segment): Raoh\Path
   appendPath(Raoh\Path $other): Raoh\Path
+  const LAZY_DEPTH_LIMIT = 128
   of(string $first, string ...$rest): Raoh\Path static
   root(): Raoh\Path static
   segments(): array {@return list<string>}
   toJsonPointer(): string
 
-abstract readonly class Raoh\Presence
+abstract readonly class Raoh\Presence implements Serializable uses Raoh\Internal\RejectsNativeSerialization
 
 final readonly class Raoh\Present extends Raoh\Presence {@template T}
   __construct(mixed $value): mixed {@param T $value}
@@ -356,7 +383,7 @@ final readonly class Raoh\Present extends Raoh\Presence {@template T}
 final readonly class Raoh\PresentNull extends Raoh\Presence
   __construct(): mixed
 
-abstract readonly class Raoh\Result {@template-covariant T}
+abstract readonly class Raoh\Result implements Serializable uses Raoh\Internal\RejectsNativeSerialization {@template-covariant T}
   err(Raoh\Issues $issues): Raoh\Err static {@return Err<never>}
   fail(Raoh\Path $path, string $code, string $message, array $meta = [], ?string $messageKey = null): Raoh\Err static {@return Err<never>; @param array<array-key, mixed> $meta}
   failAtRoot(string $code, string $message, array $meta = [], ?string $messageKey = null): Raoh\Err static {@return Err<never>; @param array<array-key, mixed> $meta}
@@ -376,7 +403,7 @@ abstract readonly class Raoh\Result {@template-covariant T}
 trait Raoh\StaticConstructor
   of(mixed ...$args): static static
 
-final readonly class Raoh\Value\Decimal implements Stringable
+final readonly class Raoh\Value\Decimal implements Serializable, Stringable uses Raoh\Internal\RejectsNativeSerialization
   __toString(): string
   coefficient(): string
   compareTo(Raoh\Value\Decimal $other): int
@@ -388,14 +415,14 @@ final readonly class Raoh\Value\Decimal implements Stringable
   scale(): int
   signum(): int
 
-final readonly class Raoh\Value\Float32 implements Stringable
+final readonly class Raoh\Value\Float32 implements Serializable, Stringable uses Raoh\Internal\RejectsNativeSerialization
   __construct(float $value): mixed
   __toString(): string
   equals(Raoh\Value\Float32 $other): bool
   fromLexeme(string $lexeme): Raoh\Value\Float32 static
   readonly $value: float
 
-final readonly class Raoh\Value\Temporal\Instant implements Stringable
+final readonly class Raoh\Value\Temporal\Instant implements Serializable, Stringable uses Raoh\Internal\RejectsNativeSerialization
   __toString(): string
   compareTo(Raoh\Value\Temporal\Instant $other): int
   epochSecond(): int
@@ -404,7 +431,7 @@ final readonly class Raoh\Value\Temporal\Instant implements Stringable
   parse(string $text): ?Raoh\Value\Temporal\Instant static
   toDateTimeImmutable(): DateTimeImmutable
 
-final readonly class Raoh\Value\Temporal\LocalDate implements Stringable
+final readonly class Raoh\Value\Temporal\LocalDate implements Serializable, Stringable uses Raoh\Internal\RejectsNativeSerialization
   __toString(): string
   compareTo(Raoh\Value\Temporal\LocalDate $other): int
   day(): int
@@ -414,7 +441,7 @@ final readonly class Raoh\Value\Temporal\LocalDate implements Stringable
   toDateTimeImmutable(): DateTimeImmutable
   year(): int
 
-final readonly class Raoh\Value\Temporal\LocalDateTime implements Stringable
+final readonly class Raoh\Value\Temporal\LocalDateTime implements Serializable, Stringable uses Raoh\Internal\RejectsNativeSerialization
   __toString(): string
   compareTo(Raoh\Value\Temporal\LocalDateTime $other): int
   date(): Raoh\Value\Temporal\LocalDate
@@ -430,7 +457,7 @@ final readonly class Raoh\Value\Temporal\LocalDateTime implements Stringable
   toDateTimeImmutable(): DateTimeImmutable
   year(): int
 
-final readonly class Raoh\Value\Temporal\LocalTime implements Stringable
+final readonly class Raoh\Value\Temporal\LocalTime implements Serializable, Stringable uses Raoh\Internal\RejectsNativeSerialization
   __toString(): string
   compareTo(Raoh\Value\Temporal\LocalTime $other): int
   equals(Raoh\Value\Temporal\LocalTime $other): bool
@@ -441,7 +468,7 @@ final readonly class Raoh\Value\Temporal\LocalTime implements Stringable
   second(): int
   secondOfDay(): int
 
-final readonly class Raoh\Value\Temporal\OffsetDateTime implements Stringable
+final readonly class Raoh\Value\Temporal\OffsetDateTime implements Serializable, Stringable uses Raoh\Internal\RejectsNativeSerialization
   __toString(): string
   compareTo(Raoh\Value\Temporal\OffsetDateTime $other): int
   date(): Raoh\Value\Temporal\LocalDate

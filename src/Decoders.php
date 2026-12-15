@@ -20,7 +20,9 @@ use Raoh\Combinator\Combiner;
 use Raoh\Field\Field;
 use Raoh\Field\OptionalField;
 use Raoh\Field\OptionalNullableField;
+use Raoh\Input\InputModel;
 use Raoh\Internal\Input;
+use Raoh\Internal\RejectsNativeSerialization;
 use Raoh\Internal\Text;
 use Raoh\Internal\Number\Floats;
 use Raoh\Value\Decimal;
@@ -29,13 +31,15 @@ use Raoh\Value\Float32;
 /**
  * The decoders of the Raoh Specification, over its input model: what a JSON text denotes, read
  * by {@see Input\Json::parse()}, or the PHP values an application already has (see
- * {@see Internal\Input}).
+ * {@see Input\InputModel}).
  *
  * A null input and an absent one (a member that is not there) both give `required` to the
  * decoders of values; any other kind than the one a decoder reads gives `type_mismatch`.
  */
-final class Decoders
+final class Decoders implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct()
     {
     }
@@ -45,7 +49,7 @@ final class Decoders
     public static function string_(): StringDecoder
     {
         return new StringDecoder(static function (mixed $in, Path $p): Result {
-            $text = Input::text($in);
+            $text = InputModel::text($in);
             return $text === null ? Input::mismatch($in, $p, 'string') : Result::ok($text);
         });
     }
@@ -78,7 +82,7 @@ final class Decoders
     public static function decimal(): DecimalDecoder
     {
         return new DecimalDecoder(static function (mixed $in, Path $p): Result {
-            $lexeme = Input::isNothing($in) ? null : Input::lexeme($in);
+            $lexeme = Input::isNothing($in) ? null : InputModel::lexeme($in);
             if ($lexeme === null) {
                 return Input::mismatch($in, $p, 'number');
             }
@@ -107,7 +111,7 @@ final class Decoders
     public static function list_(Decoder $element): ListDecoder
     {
         return new ListDecoder(static function (mixed $in, Path $p) use ($element): Result {
-            $elements = Input::isNothing($in) ? null : Input::elements($in);
+            $elements = Input::isNothing($in) ? null : InputModel::elements($in);
             if ($elements === null) {
                 return Input::mismatch($in, $p, 'array');
             }
@@ -129,11 +133,11 @@ final class Decoders
     public static function dict(Decoder $value): DictDecoder
     {
         return new DictDecoder(static function (mixed $in, Path $p) use ($value): Result {
-            $members = Input::isNothing($in) ? null : Input::members($in);
+            $members = Input::isNothing($in) ? null : InputModel::members($in);
             if ($members === null) {
                 return Input::mismatch($in, $p, 'object');
             }
-            $issues = Issues::empty();
+            $failed = [];
             $values = [];
             foreach ($members as $name => $v) {
                 $r = $value->decode($v, $p->append((string) $name));
@@ -141,10 +145,10 @@ final class Decoders
                     $values[$name] = $r->value;
                 } else {
                     assert($r instanceof Err);
-                    $issues = $issues->merge($r->issues);
+                    $failed[] = $r->issues;
                 }
             }
-            return $issues->isEmpty() ? Result::ok($values) : Result::err($issues);
+            return $failed === [] ? Result::ok($values) : Result::err(Issues::concat(...$failed));
         });
     }
 
@@ -229,7 +233,7 @@ final class Decoders
         return CallableDecoder::of(static function (mixed $in, ?Path $path = null) use ($inner, $knownSet): Result {
             $p = $path ?? Path::root();
             $result = $inner->decode($in, $p);
-            $members = Input::isNothing($in) ? null : Input::members($in);
+            $members = Input::isNothing($in) ? null : InputModel::members($in);
             if ($members === null) {
                 return $result;
             }
@@ -241,17 +245,18 @@ final class Decoders
                     }
                 }
             }
-            $unknown = Issues::empty();
+            $unknown = [];
             foreach (array_keys($members) as $name) {
                 $name = (string) $name;
                 $at = $p->append($name);
                 if (!isset($knownSet[$name]) && !isset($reported[$at->toJsonPointer()])) {
-                    $unknown = $unknown->add(Issue::derived($at, 'unknown_field', ['field' => $name]));
+                    $unknown[] = Issue::derived($at, 'unknown_field', ['field' => $name]);
                 }
             }
-            if ($unknown->isEmpty()) {
+            if ($unknown === []) {
                 return $result;
             }
+            $unknown = Issues::of($unknown);
             return Result::err($result instanceof Err ? $result->issues->merge($unknown) : $unknown);
         });
     }
@@ -274,8 +279,12 @@ final class Decoders
      * The default for a null or absent input; anything else goes to the decoder, whose failures
      * are given as they are.
      *
-     * The default is the value itself. A function is refused: until 0.9 a callable was called with
-     * the issues, and a function kept as the value would be a decoder that silently gives it.
+     * The default is the value itself, except that a reference in it, in an array or a
+     * {@see Present} it holds, is replaced by the value it refers to now: assigning through the
+     * reference, or to a slot of a default a decode gave, does not change the default later. An
+     * array or a presence without a reference is kept as it is. A default that holds itself, which
+     * only a reference makes, is refused. A function is refused: until 0.9 a callable was called with the issues, and a
+     * function kept as the value would be a decoder that silently gives it.
      *
      * @template T
      * @param Decoder<mixed, T> $dec
@@ -285,7 +294,7 @@ final class Decoders
     public static function withDefault(Decoder $dec, mixed $fallback): Decoder
     {
         self::refuseClosure($fallback, 'withDefault', 'the default value itself');
-        $default = $fallback;
+        $default = Arguments::held($fallback, 'the default value');
         return CallableDecoder::of(
             static fn (mixed $in, ?Path $path = null): Result => Input::isNothing($in)
                 ? Result::ok($default)
@@ -294,10 +303,12 @@ final class Decoders
     }
 
     /**
-     * The fallback in place of any failure.
+     * The fallback in place of whatever issues the decoder reports. A stopped run is not issues,
+     * and is not replaced.
      *
-     * The fallback is the value itself. A function is refused: until 0.9 a callable was called with
-     * the issues, which {@see recoverWith()} does now.
+     * The fallback is the value itself, with a reference in it replaced by the value it refers to
+     * now, as {@see withDefault()} keeps its default; a fallback that holds itself is refused. A function is refused: until 0.9 a callable was
+     * called with the issues, which {@see recoverWith()} does now.
      *
      * @template T
      * @param Decoder<mixed, T> $dec
@@ -307,11 +318,13 @@ final class Decoders
     public static function recover(Decoder $dec, mixed $fallback): Decoder
     {
         self::refuseClosure($fallback, 'recover', 'recoverWith() for a function of the issues');
+        $fallback = Arguments::held($fallback, 'the fallback');
         return self::recoverWith($dec, static fn (): mixed => $fallback);
     }
 
     /**
-     * What the function computes from the issues, in place of any failure.
+     * What the function computes from the issues, in place of whatever issues the decoder
+     * reports. A stopped run is not issues: the function is not called for it.
      *
      * @template T
      * @param Decoder<mixed, T> $dec
@@ -327,8 +340,9 @@ final class Decoders
     }
 
     /**
-     * The first candidate that succeeds on the input. When every one fails, `one_of_failed` at
-     * the input's path, listing in `candidates` the issues of each, by index.
+     * The first candidate that succeeds on the input. When every one reports issues,
+     * `one_of_failed` at the input's path, listing in `candidates` the issues of each, by index.
+     * A candidate whose run stops ends the run there, and the next is not tried.
      *
      * @template T
      * @param Decoder<mixed, T> ...$candidates
@@ -374,7 +388,12 @@ final class Decoders
                 throw new \InvalidArgumentException("{$symbols} is not an enum");
             }
             foreach ($symbols::cases() as $case) {
-                $name = $case instanceof \BackedEnum && is_string($case->value) ? $case->value : $case->name;
+                // The symbols are the enum's names, which an issue lists: they are refused here,
+                // as listed ones are, where they are not text, and not where an input misses them.
+                $name = Arguments::text(
+                    $case instanceof \BackedEnum && is_string($case->value) ? $case->value : $case->name,
+                    'a symbol of the enum',
+                );
                 $byName[Text::asciiLower($name)] = $case;
             }
             $count = count($symbols::cases());
@@ -448,6 +467,16 @@ final class Decoders
     /**
      * Lazily-evaluated decoder — useful for recursive/self-referential structures.
      *
+     * A run goes at most {@see Path::LAZY_DEPTH_LIMIT} (128) `lazy` decoders deep, counted along
+     * the chain of calls that reached it; the depth one field, element or candidate reaches is not
+     * carried to the next. A run that would enter the 129th stops there, without calling the
+     * supplier: it throws {@see EvaluationLimitExceededException}, which is not an issue, so no
+     * decoder recovers from it or tries another candidate. A decoder that calls another as part of
+     * the same run passes it the {@see Path} it was given, or one made from it; a decode started
+     * from a fresh path, or with none, is a new run with its own limit, and recursion across such
+     * runs is the caller's to bound. The limit bounds recursion through `lazy`; it does not promise
+     * that every decoder fits on the stack.
+     *
      * @template I
      * @template T
      * @param callable(): Decoder<I, T> $supplier
@@ -456,11 +485,13 @@ final class Decoders
     public static function lazy(callable $supplier): Decoder
     {
         return CallableDecoder::of(static function (mixed $in, ?Path $path = null) use ($supplier): Result {
+            // Entered first, so a run past the limit never calls the supplier.
+            $inside = ($path ?? Path::root())->enterLazy();
             $dec = $supplier();
             if (!$dec instanceof Decoder) {
                 throw new \LogicException('lazy: the supplier gave ' . get_debug_type($dec) . ', not a decoder');
             }
-            return $dec->decode($in, $path);
+            return $dec->decode($in, $inside);
         });
     }
 
@@ -475,12 +506,17 @@ final class Decoders
             throw new \InvalidArgumentException('discriminate takes at least one variant');
         }
         Arguments::text($field, 'the tag field');
+        // Each variant is copied into a new array as it is checked, so a reference in the given
+        // array changes nothing kept.
+        $kept = [];
         foreach ($variants as $name => $variant) {
             Arguments::text((string) $name, 'a variant name');
             if (!$variant instanceof Decoder) {
                 throw new \InvalidArgumentException("discriminate: the variant {$name} is not a decoder");
             }
+            $kept[$name] = $variant;
         }
+        $variants = $kept;
         $allowed = array_map('strval', array_keys($variants));
         sort($allowed, SORT_STRING);
         return CallableDecoder::of(static function (mixed $in, ?Path $path = null) use ($field, $tag, $variants, $allowed): Result {
@@ -503,7 +539,7 @@ final class Decoders
     private static function integer(int $min, int $max, string $expected): \Closure
     {
         return static function (mixed $in, Path $p) use ($min, $max, $expected): Result {
-            $lexeme = Input::isNothing($in) ? null : Input::lexeme($in);
+            $lexeme = Input::isNothing($in) ? null : InputModel::lexeme($in);
             if ($lexeme === null) {
                 return Input::mismatch($in, $p, $expected);
             }
@@ -523,7 +559,7 @@ final class Decoders
     private static function floating(int $width, string $expected): \Closure
     {
         return static function (mixed $in, Path $p) use ($width, $expected): Result {
-            $lexeme = Input::isNothing($in) ? null : Input::lexeme($in);
+            $lexeme = Input::isNothing($in) ? null : InputModel::lexeme($in);
             if ($lexeme === null) {
                 return Input::mismatch($in, $p, $expected);
             }

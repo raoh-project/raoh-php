@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Raoh\Input;
 
 use Raoh\Internal\Number\Lexeme;
+use Raoh\Internal\RejectsNativeSerialization;
 use Raoh\Internal\Text;
 use Raoh\Notation199x\ScalarValues;
 
@@ -19,8 +20,10 @@ use Raoh\Notation199x\ScalarValues;
  * What the input model has no place for is refused with a {@see \JsonException}: text that is
  * not JSON, an object that repeats a member name, a string holding an unpaired surrogate.
  */
-final class Json
+final class Json implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private const NUMBER = '/\G' . Lexeme::GRAMMAR . '/';
     private const PLAIN = '/\G[^"\\\\\x00-\x1F]*/';
 
@@ -94,7 +97,7 @@ final class Json
             }
             $name = $this->string();
             if (array_key_exists($name, $members)) {
-                throw $this->error("the member name \"{$name}\" is repeated");
+                throw $this->error('the member name ' . Text::quotedForLog($name) . ' is repeated');
             }
             $this->skip();
             $this->expect(':');

@@ -22,8 +22,10 @@ namespace Raoh\Internal;
  *
  * @internal
  */
-final class Properties
+final class Properties implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct()
     {
     }

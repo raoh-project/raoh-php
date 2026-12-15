@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace Raoh\Builtin;
 
+use Raoh\Internal\RejectsNativeSerialization;
+
 /**
  * Reads an integer written in decimal digits within a range, without overflowing on the way.
  *
  * @internal
  */
-final class Integers
+final class Integers implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct()
     {
     }

@@ -9,6 +9,7 @@ use Raoh\Decoder;
 use Raoh\Decoders;
 use Raoh\Err;
 use Raoh\FieldDecoder;
+use Raoh\Internal\RejectsNativeSerialization;
 use Raoh\Issues;
 use Raoh\Ok;
 use Raoh\Path;
@@ -18,18 +19,28 @@ use Raoh\Result;
  * Applicative combiner — runs N decoders independently, accumulates all errors.
  * Replaces Java's Combiner2–Combiner16 hierarchy with a single variadic class.
  */
-final class Combiner
+final class Combiner implements \Serializable
 {
+    use RejectsNativeSerialization;
+
+    /** @var list<Decoder<mixed, mixed>> */
+    private readonly array $decoders;
+
     /**
      * @param list<Decoder<mixed, mixed>> $decoders
      */
-    public function __construct(private readonly array $decoders)
+    public function __construct(array $decoders)
     {
+        // Each decoder is copied into a new array as it is checked, so a reference in the given
+        // array changes nothing kept.
+        $kept = [];
         foreach ($decoders as $decoder) {
             if (!$decoder instanceof Decoder) {
                 throw new \InvalidArgumentException('combine takes decoders, not ' . get_debug_type($decoder));
             }
+            $kept[] = $decoder;
         }
+        $this->decoders = $kept;
     }
 
     /**
@@ -73,8 +84,9 @@ final class Combiner
     }
 
     /**
-     * Like map(), but also rejects unknown fields in the input array.
-     * Automatically collects known field names from FieldDecoder instances.
+     * Like map(), but also fails with `unknown_field` for every member no field names, as
+     * strictObject does. Every decoder has to be a field that names its member: a flat field
+     * would leave the members it reads unknown, so one is refused here.
      *
      * @param callable $f
      * @return Decoder<mixed, mixed>
@@ -83,9 +95,10 @@ final class Combiner
     {
         $knownFields = [];
         foreach ($this->decoders as $dec) {
-            if ($dec instanceof FieldDecoder) {
-                $knownFields[] = $dec->fieldName();
+            if (!$dec instanceof FieldDecoder) {
+                throw new \InvalidArgumentException('a strict combine cannot have a flat field');
             }
+            $knownFields[] = $dec->fieldName();
         }
         return Decoders::strict($this->map($f), $knownFields);
     }
@@ -95,7 +108,7 @@ final class Combiner
      */
     private function runAll(mixed $in, Path $path): array
     {
-        $accumulated = Issues::empty();
+        $failed = [];
         $values = [];
         foreach ($this->decoders as $decoder) {
             $r = $decoder->decode($in, $path);
@@ -103,9 +116,9 @@ final class Combiner
                 $values[] = $r->value;
             } else {
                 assert($r instanceof Err);
-                $accumulated = $accumulated->merge($r->issues);
+                $failed[] = $r->issues;
             }
         }
-        return [$values, $accumulated];
+        return [$values, Issues::concat(...$failed)];
     }
 }
