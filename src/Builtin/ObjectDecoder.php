@@ -49,7 +49,7 @@ final class ObjectDecoder implements Decoder, \Serializable
     public function decode(mixed $in, ?Path $path = null): Result
     {
         $path ??= Path::root();
-        $issues = Issues::empty();
+        $failed = [];
         $values = [];
         foreach ($this->fields as $field) {
             $r = $field->decode($in, $path);
@@ -57,10 +57,10 @@ final class ObjectDecoder implements Decoder, \Serializable
                 $values[] = $r->value;
             } else {
                 assert($r instanceof Err);
-                $issues = $issues->merge($r->issues);
+                $failed[] = $r->issues;
             }
         }
-        return $issues->isEmpty() ? Result::ok($values) : Result::err($issues);
+        return $failed === [] ? Result::ok($values) : Result::err(Issues::concat(...$failed));
     }
 
     /**

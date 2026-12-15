@@ -101,7 +101,7 @@ final class Combiner implements \Serializable
      */
     private function runAll(mixed $in, Path $path): array
     {
-        $accumulated = Issues::empty();
+        $failed = [];
         $values = [];
         foreach ($this->decoders as $decoder) {
             $r = $decoder->decode($in, $path);
@@ -109,9 +109,9 @@ final class Combiner implements \Serializable
                 $values[] = $r->value;
             } else {
                 assert($r instanceof Err);
-                $accumulated = $accumulated->merge($r->issues);
+                $failed[] = $r->issues;
             }
         }
-        return [$values, $accumulated];
+        return [$values, Issues::concat(...$failed)];
     }
 }
