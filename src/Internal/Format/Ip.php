@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace Raoh\Internal\Format;
 
+use Raoh\Internal\RejectsNativeSerialization;
+
 /**
  * IPv4 and IPv6 addresses as RFC 3986 writes IPv4address and IPv6address.
  *
  * @internal
  */
-final class Ip
+final class Ip implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private const DEC_OCTET = '(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])';
 
     private function __construct()

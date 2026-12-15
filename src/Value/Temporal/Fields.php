@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Raoh\Value\Temporal;
 
+use Raoh\Internal\RejectsNativeSerialization;
+
 /**
  * Reads the fields of a temporal text that TemporalText has already admitted, and writes them
  * back in their message forms.
@@ -15,8 +17,10 @@ namespace Raoh\Value\Temporal;
  *
  * @internal
  */
-final class Fields
+final class Fields implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     public const SECONDS_PER_DAY = 86_400;
     /** The days from 0000-03-01 to 1970-01-01. */
     private const DAYS_TO_EPOCH = 719_468;

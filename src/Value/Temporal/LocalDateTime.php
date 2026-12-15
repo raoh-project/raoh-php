@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Raoh\Value\Temporal;
 
+use Raoh\Internal\RejectsNativeSerialization;
 use Raoh\Notation199x\TemporalAnswer;
 use Raoh\Notation199x\TemporalKind;
 use Raoh\Notation199x\TemporalText;
@@ -11,8 +12,10 @@ use Raoh\Notation199x\TemporalText;
 /**
  * A date and a time of day, with no offset.
  */
-final readonly class LocalDateTime
+final readonly class LocalDateTime implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct(
         private LocalDate $date,
         private LocalTime $time,

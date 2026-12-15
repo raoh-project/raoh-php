@@ -27,22 +27,7 @@ final class PublicApi
      */
     public static function classes(): array
     {
-        $src = dirname(__DIR__) . '/src';
-        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($src, \FilesystemIterator::SKIP_DOTS));
-        foreach ($files as $file) {
-            if ($file->isFile() && str_ends_with($file->getFilename(), '.php')) {
-                require_once $file->getPathname();
-            }
-        }
-        $classes = [];
-        foreach ([...get_declared_classes(), ...get_declared_interfaces(), ...get_declared_traits()] as $name) {
-            $class = new \ReflectionClass($name);
-            if (self::isPublicApi($class)) {
-                $classes[$name] = $class;
-            }
-        }
-        ksort($classes);
-        return array_values($classes);
+        return array_values(array_filter(SourceTypes::all(), self::isPublicApi(...)));
     }
 
     /**
@@ -133,11 +118,7 @@ final class PublicApi
     private static function isPublicApi(\ReflectionClass $class): bool
     {
         $name = $class->getName();
-        return str_starts_with($name, 'Raoh\\')
-            && !str_starts_with($name, 'Raoh\\Notation199x\\')
-            && !str_starts_with($name, 'Raoh\\Internal\\')
-            && !str_starts_with($name, 'Raoh\\Tests\\')
-            && !str_starts_with($name, 'Raoh\\Conformance\\')
+        return !str_starts_with($name, 'Raoh\\Internal\\')
             && !str_contains((string) $class->getDocComment(), '@internal');
     }
 

@@ -9,11 +9,14 @@ use Raoh\CallableDecoder;
 use Raoh\Decoder;
 use Raoh\Input\Json;
 use Raoh\Internal\Input;
+use Raoh\Internal\RejectsNativeSerialization;
 use Raoh\Path;
 use Raoh\Result;
 
-final class JsonDecoders
+final class JsonDecoders implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct()
     {
     }

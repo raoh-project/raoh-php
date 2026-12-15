@@ -37,8 +37,10 @@ use Raoh\Value\Temporal\OffsetDateTime;
  *
  * @internal
  */
-final class Wire
+final class Wire implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     /** The objects that are values of the model and write themselves as their text. */
     public const TEXT_VALUES = [
         Decimal::class,

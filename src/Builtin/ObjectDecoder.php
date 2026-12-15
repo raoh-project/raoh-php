@@ -9,6 +9,7 @@ use Raoh\DecoderTrait;
 use Raoh\Decoders;
 use Raoh\Err;
 use Raoh\FieldDecoder;
+use Raoh\Internal\RejectsNativeSerialization;
 use Raoh\Issues;
 use Raoh\Ok;
 use Raoh\Path;
@@ -24,8 +25,10 @@ use Raoh\Result;
  *
  * @implements Decoder<mixed, list<mixed>>
  */
-final class ObjectDecoder implements Decoder
+final class ObjectDecoder implements Decoder, \Serializable
 {
+    use RejectsNativeSerialization;
+
     /** @use DecoderTrait<mixed, list<mixed>> */
     use DecoderTrait;
 

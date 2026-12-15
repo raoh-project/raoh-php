@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace Raoh\Internal\Format;
 
+use Raoh\Internal\RejectsNativeSerialization;
+
 /**
  * The ASCII lexical profile of RFC 5321's Mailbox (Dot-string "@" Domain)
  * that the {@code email} operation accepts.
  *
  * @internal
  */
-final class Email
+final class Email implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private const LOCAL_PART = '/\A[A-Za-z0-9!#$%&\'*+\-\/=?^_`{|}~]+(?:\.[A-Za-z0-9!#$%&\'*+\-\/=?^_`{|}~]+)*\z/';
     private const LABEL = '/\A[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?\z/';
 

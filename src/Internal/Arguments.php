@@ -19,8 +19,10 @@ use Raoh\Present;
  *
  * @internal
  */
-final class Arguments
+final class Arguments implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct()
     {
     }
@@ -40,10 +42,10 @@ final class Arguments
      * key `$a[] =` takes next, and a presence is the same object.
      *
      * A PHP array holds itself only through a reference. A presence its constructor made holds
-     * itself only through an array, and one `unserialize()` made can hold itself directly. The walk
-     * keeps the references and the presences it is inside, and one it meets again inside itself is
-     * a value that holds itself, refused here with `$refusal`, so every walk the library makes over
-     * what it keeps ends. Two slots that refer to one value, and a presence held in two places,
+     * itself only through an array, and one made without it, as reflection can, can hold itself
+     * directly. The walk keeps the references and the presences it is inside, and one it meets
+     * again inside itself is a value that holds itself, refused here with `$refusal`, so every walk
+     * the library makes over what it keeps ends. Two slots that refer to one value, and a presence held in two places,
      * without holding themselves, are kept as two copies of it.
      *
      * The value kept is of the same type as the value, which is what the template says.

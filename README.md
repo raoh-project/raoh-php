@@ -693,6 +693,12 @@ Useful helpers on `Issues`:
 - `toJsonList()` — flat list of `{path, code, message, meta}` objects, convenient for APIs; a decimal or a temporal value in `meta` is written as its text, and a float JSON cannot carry (-0, NaN, ±Infinity) as a tag such as `{"float": "-0"}`
 - `toArray()` — access the raw list of `Issue` objects
 
+## Native Serialization
+
+The library's objects are not serialized by PHP's native serialization: `serialize()` and `unserialize()` throw a `LogicException` for every class of the library except the enums. `unserialize()` makes an object without its constructor, and the constructors are what make an `Issue`, a `Path` or a `Decimal` what its type says. To keep issues or values, write an outside form, such as `toJsonList()` or what an encoder gives, and decode it again.
+
+Every such class implements `\Serializable` only so that the legacy `C:` form is refused on PHP before 8.6; it does not mean that the object can be serialized.
+
 ## Supported Usage Patterns
 
 The current implementation covers:

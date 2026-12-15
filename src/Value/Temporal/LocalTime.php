@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Raoh\Value\Temporal;
 
+use Raoh\Internal\RejectsNativeSerialization;
 use Raoh\Notation199x\TemporalAnswer;
 use Raoh\Notation199x\TemporalKind;
 use Raoh\Notation199x\TemporalText;
@@ -11,8 +12,10 @@ use Raoh\Notation199x\TemporalText;
 /**
  * A time of day to the nanosecond. `09:00` and `09:00:00.000` are the same time.
  */
-final readonly class LocalTime
+final readonly class LocalTime implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct(
         private int $hour,
         private int $minute,

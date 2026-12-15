@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Raoh\Value;
 
 use Raoh\Internal\Number\Floats;
+use Raoh\Internal\RejectsNativeSerialization;
 
 /**
  * An IEEE 754 binary32 value, held as the PHP float that equals it exactly.
@@ -12,8 +13,10 @@ use Raoh\Internal\Number\Floats;
  * The width decides how the float is written: a float32 of 0.1 reads `0.1`, not the binary64
  * digits of the same value.
  */
-final readonly class Float32
+final readonly class Float32 implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     public float $value;
 
     /** The binary32 nearest to $value. */

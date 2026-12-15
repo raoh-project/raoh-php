@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Raoh\Internal\Number;
 
+use Raoh\Internal\RejectsNativeSerialization;
+
 /**
  * IEEE 754 binary32 and binary64 values as the Raoh Specification reads and writes them.
  *
@@ -12,8 +14,10 @@ namespace Raoh\Internal\Number;
  *
  * @internal
  */
-final class Floats
+final class Floats implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     /** 10^0 to 10^22, each an exact binary64. */
     private const POWERS_OF_TEN = [
         1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11,

@@ -9,6 +9,7 @@ use Raoh\Decoder;
 use Raoh\Decoders;
 use Raoh\Err;
 use Raoh\FieldDecoder;
+use Raoh\Internal\RejectsNativeSerialization;
 use Raoh\Issues;
 use Raoh\Ok;
 use Raoh\Path;
@@ -18,8 +19,10 @@ use Raoh\Result;
  * Applicative combiner — runs N decoders independently, accumulates all errors.
  * Replaces Java's Combiner2–Combiner16 hierarchy with a single variadic class.
  */
-final class Combiner
+final class Combiner implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     /** @var list<Decoder<mixed, mixed>> */
     private readonly array $decoders;
 

@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace Raoh;
 
 use Raoh\Internal\Arguments;
+use Raoh\Internal\RejectsNativeSerialization;
 
 /**
  * @template-covariant T
  */
-abstract readonly class Result
+abstract readonly class Result implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     /**
      * @template U
      * @param U $value

@@ -6,14 +6,17 @@ namespace Raoh\Boundary\Array_\Encode;
 
 use Raoh\Internal\Arguments;
 use Raoh\Encoder;
+use Raoh\Internal\RejectsNativeSerialization;
 
 /**
  * Binds a map key, a getter, and a value encoder together.
  *
  * @template T
  */
-final class PropertyEncoder
+final class PropertyEncoder implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     /**
      * @param \Closure(T): mixed $getter
      * @param Encoder<mixed, mixed> $encoder

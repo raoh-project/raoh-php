@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace Raoh\Internal\Format;
 
+use Raoh\Internal\RejectsNativeSerialization;
+
 /**
  * A ULID in its canonical text form: 26 characters of Crockford's base 32
  * in either case, at most 7ZZZZZZZZZZZZZZZZZZZZZZZZZ.
  *
  * @internal
  */
-final class Ulid
+final class Ulid implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct()
     {
     }

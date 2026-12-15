@@ -6,6 +6,7 @@ namespace Raoh\Input;
 
 use Raoh\Absent;
 use Raoh\Internal\Number\Floats;
+use Raoh\Internal\RejectsNativeSerialization;
 use Raoh\Notation199x\ScalarValues;
 
 /**
@@ -37,8 +38,10 @@ use Raoh\Notation199x\ScalarValues;
  * Every function here is total: it answers for any PHP value, runs no code of the application's,
  * and never throws.
  */
-final class InputModel
+final class InputModel implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct()
     {
     }
