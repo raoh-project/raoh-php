@@ -16,8 +16,10 @@ use Raoh\Input\InputModel;
  *
  * @internal
  */
-final class Input
+final class Input implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct()
     {
     }

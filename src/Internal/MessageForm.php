@@ -18,8 +18,10 @@ use Raoh\Present;
  *
  * @internal
  */
-final class MessageForm
+final class MessageForm implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct()
     {
     }

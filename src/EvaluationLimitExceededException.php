@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Raoh;
 
+use Raoh\Internal\RejectsNativeSerialization;
+
 /**
  * A run of a decoder stopped before it had an answer, because it would have gone deeper into
  * {@see Decoders::lazy()} decoders than a run goes.
@@ -16,8 +18,10 @@ namespace Raoh;
  * {@see $path} starts counting `lazy` decoders from none. Its message is
  * made from those two when it is made, and nothing changes any of the three afterwards.
  */
-final class EvaluationLimitExceededException extends \RuntimeException
+final class EvaluationLimitExceededException extends \RuntimeException implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     /** The deepest a run goes into `lazy` decoders. */
     public readonly int $limit;
 

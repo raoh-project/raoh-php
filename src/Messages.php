@@ -7,6 +7,7 @@ namespace Raoh;
 use Raoh\Internal\Arguments;
 use Raoh\Internal\MessageForm;
 use Raoh\Internal\Properties;
+use Raoh\Internal\RejectsNativeSerialization;
 
 /**
  * A message catalogue: a template for each message key, which an issue's metadata fills in.
@@ -19,8 +20,10 @@ use Raoh\Internal\Properties;
  * A catalogue is a resolver: pass it to {@see Issues::resolve()} to write every derived message
  * in its language. A message the user of the library gave is left as it is.
  */
-final class Messages
+final class Messages implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private static ?self $english = null;
     private static ?self $japanese = null;
 

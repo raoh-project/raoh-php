@@ -6,6 +6,7 @@ namespace Raoh\Builtin;
 
 use Raoh\Decoder;
 use Raoh\DecoderTrait;
+use Raoh\Internal\RejectsNativeSerialization;
 use Raoh\Path;
 use Raoh\Result;
 
@@ -17,8 +18,10 @@ use Raoh\Result;
  * @template T
  * @implements Decoder<mixed, T>
  */
-abstract class BaseDecoder implements Decoder
+abstract class BaseDecoder implements Decoder, \Serializable
 {
+    use RejectsNativeSerialization;
+
     /** @use DecoderTrait<mixed, T> */
     use DecoderTrait;
 

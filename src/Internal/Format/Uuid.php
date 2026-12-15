@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Raoh\Internal\Format;
 
+use Raoh\Internal\RejectsNativeSerialization;
 use Raoh\Internal\Text;
 
 /**
@@ -12,8 +13,10 @@ use Raoh\Internal\Text;
  *
  * @internal
  */
-final class Uuid
+final class Uuid implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct()
     {
     }

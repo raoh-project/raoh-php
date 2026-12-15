@@ -198,15 +198,19 @@ class ReferenceSlotTest extends TestCase
     }
 
     /**
-     * `unserialize()` makes a presence without its constructor, which can hold itself directly.
+     * A presence made without its constructor can hold itself directly. `unserialize()` no longer
+     * makes one, but reflection and a closure bound to the class still do, and no class can refuse
+     * them.
      *
      * @param \Closure(mixed): mixed $take
      */
     #[DataProvider('placesThatTakeAValue')]
-    public function testAPresenceUnserializeMadeHoldingItselfIsRefused(\Closure $take, string $what): void
+    public function testAPresenceMadeWithoutItsConstructorHoldingItselfIsRefused(\Closure $take, string $what): void
     {
-        $present = unserialize('O:12:"Raoh\Present":1:{s:5:"value";r:1;}');
-        self::assertInstanceOf(Present::class, $present);
+        $present = (new \ReflectionClass(Present::class))->newInstanceWithoutConstructor();
+        \Closure::bind(function (): void {
+            $this->value = $this;
+        }, $present, Present::class)();
         self::assertSame($present, $present->value);
         $this->expectExceptionObject(new \InvalidArgumentException("{$what} holds itself"));
         $take($present);

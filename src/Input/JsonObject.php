@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Raoh\Input;
 
 use Raoh\Internal\Arguments;
+use Raoh\Internal\RejectsNativeSerialization;
 
 /**
  * An object of the input model: members in the order they were written, no name twice.
@@ -13,8 +14,10 @@ use Raoh\Internal\Arguments;
  * a list. A PHP array turns a member name such as "1" into the int key 1, so the names are given
  * back as strings by {@see names()} and {@see members()}.
  */
-final class JsonObject implements \Countable
+final class JsonObject implements \Countable, \Serializable
 {
+    use RejectsNativeSerialization;
+
     /** @var array<array-key, mixed> */
     private array $members;
 

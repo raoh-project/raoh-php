@@ -11,6 +11,7 @@ use Raoh\DecoderTrait;
 use Raoh\FieldDecoder;
 use Raoh\Input\InputModel;
 use Raoh\Internal\Input;
+use Raoh\Internal\RejectsNativeSerialization;
 use Raoh\Path;
 use Raoh\Present;
 use Raoh\PresentNull;
@@ -24,8 +25,10 @@ use Raoh\Result;
  * @template T
  * @implements FieldDecoder<mixed, Absent|PresentNull|Present<T>>
  */
-final class OptionalNullableField implements FieldDecoder
+final class OptionalNullableField implements FieldDecoder, \Serializable
 {
+    use RejectsNativeSerialization;
+
     /** @use DecoderTrait<mixed, Absent|PresentNull|Present<T>> */
     use DecoderTrait;
 

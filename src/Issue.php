@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Raoh;
 
+use Raoh\Internal\RejectsNativeSerialization;
 use Raoh\Internal\Wire;
 use Raoh\Internal\Arguments;
 use Raoh\Internal\Text;
 
-final readonly class Issue
+final readonly class Issue implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     public readonly string $messageKey;
 
     /**

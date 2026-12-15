@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Raoh;
 
+use Raoh\Internal\RejectsNativeSerialization;
+
 /**
  * Adapts a plain closure to the Decoder interface.
  *
@@ -11,8 +13,10 @@ namespace Raoh;
  * @template T
  * @implements Decoder<I, T>
  */
-final class CallableDecoder implements Decoder
+final class CallableDecoder implements Decoder, \Serializable
 {
+    use RejectsNativeSerialization;
+
     /** @use DecoderTrait<I, T> */
     use DecoderTrait;
 

@@ -17,8 +17,10 @@ use Raoh\Value\Float32;
  *
  * @internal
  */
-final class Values
+final class Values implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct()
     {
     }

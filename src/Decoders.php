@@ -22,6 +22,7 @@ use Raoh\Field\OptionalField;
 use Raoh\Field\OptionalNullableField;
 use Raoh\Input\InputModel;
 use Raoh\Internal\Input;
+use Raoh\Internal\RejectsNativeSerialization;
 use Raoh\Internal\Text;
 use Raoh\Internal\Number\Floats;
 use Raoh\Value\Decimal;
@@ -35,8 +36,10 @@ use Raoh\Value\Float32;
  * A null input and an absent one (a member that is not there) both give `required` to the
  * decoders of values; any other kind than the one a decoder reads gives `type_mismatch`.
  */
-final class Decoders
+final class Decoders implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct()
     {
     }

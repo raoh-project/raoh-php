@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Raoh;
 
-final class Issues
+use Raoh\Internal\RejectsNativeSerialization;
+
+final class Issues implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     /**
      * @param list<Issue> $items
      */

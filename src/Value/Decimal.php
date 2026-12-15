@@ -6,6 +6,7 @@ namespace Raoh\Value;
 
 use Raoh\Internal\Number\Lexeme;
 use Raoh\Internal\Number\BigNat;
+use Raoh\Internal\RejectsNativeSerialization;
 
 /**
  * A decimal number: an integer coefficient and an int32 scale, worth coefficient × 10^-scale.
@@ -14,8 +15,10 @@ use Raoh\Internal\Number\BigNat;
  * them by number. The coefficient is kept as decimal digits, with a leading `-` when negative, no
  * leading zero, and never `-0`.
  */
-final readonly class Decimal
+final readonly class Decimal implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private const SCALE_MIN = -2147483648;
     private const SCALE_MAX = 2147483647;
 

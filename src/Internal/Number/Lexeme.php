@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace Raoh\Internal\Number;
 
+use Raoh\Internal\RejectsNativeSerialization;
+
 /**
  * The grammar of a JSON number (RFC 8259: `-? int frac? exp?`), written once: the JSON parser
  * scans with it, a JsonNumber is held to it, and a float or a decimal reads its parts with it.
  *
  * @internal
  */
-final class Lexeme
+final class Lexeme implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     /**
      * The grammar, unanchored, with five groups: the minus sign, the integer digits, the fraction
      * digits, the exponent's sign and the exponent's digits.

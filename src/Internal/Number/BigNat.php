@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Raoh\Internal\Number;
 
+use Raoh\Internal\RejectsNativeSerialization;
+
 /**
  * An immutable natural number of any size, in pure PHP.
  *
@@ -12,8 +14,10 @@ namespace Raoh\Internal\Number;
  *
  * @internal
  */
-final class BigNat
+final class BigNat implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private const BITS = 31;
     private const BASE = 1 << self::BITS;
     private const MASK = self::BASE - 1;

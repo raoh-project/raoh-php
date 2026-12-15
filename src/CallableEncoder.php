@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Raoh;
 
+use Raoh\Internal\RejectsNativeSerialization;
+
 /**
  * Adapts a plain closure to the Encoder interface.
  *
@@ -11,8 +13,10 @@ namespace Raoh;
  * @template O
  * @implements Encoder<T, O>
  */
-final class CallableEncoder implements Encoder
+final class CallableEncoder implements Encoder, \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct(private readonly \Closure $fn)
     {
     }

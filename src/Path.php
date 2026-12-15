@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Raoh;
 
 use Raoh\Internal\Arguments;
+use Raoh\Internal\RejectsNativeSerialization;
 use Raoh\Internal\Text;
 
 /**
@@ -22,8 +23,10 @@ use Raoh\Internal\Text;
  * from it with {@see append()} or {@see appendPath()}. A path made with {@see root()} or
  * {@see of()}, or any path that no decoder was given, starts a run of its own.
  */
-final class Path
+final class Path implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     /**
      * The deepest a run goes into `lazy` decoders. The Raoh Specification fixes it for every
      * implementation.

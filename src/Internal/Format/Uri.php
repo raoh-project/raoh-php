@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Raoh\Internal\Format;
 
+use Raoh\Internal\RejectsNativeSerialization;
 use Raoh\Internal\Text;
 
 /**
@@ -13,8 +14,10 @@ use Raoh\Internal\Text;
  *
  * @internal
  */
-final class Uri
+final class Uri implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private const UNRESERVED = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
     private const SUB_DELIMS = "!$&'()*+,;=";
     private const PCHAR = self::UNRESERVED . self::SUB_DELIMS . ':@';

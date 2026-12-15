@@ -12,8 +12,10 @@ use Raoh\Notation199x\WhiteSpace;
  *
  * @internal
  */
-final class Text
+final class Text implements \Serializable
 {
+    use RejectsNativeSerialization;
+
     private function __construct()
     {
     }
